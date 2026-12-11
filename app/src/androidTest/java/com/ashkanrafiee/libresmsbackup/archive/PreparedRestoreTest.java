@@ -13,6 +13,8 @@ import android.provider.CallLog;
 
 import androidx.test.platform.app.InstrumentationRegistry;
 
+import com.ashkanrafiee.libresmsbackup.data.RestoreEngine;
+
 import java.io.DataOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
@@ -85,6 +87,43 @@ public class PreparedRestoreTest extends TestCase {
             }
             assertEquals(before, countStaged(context));
             assertTrue(Arrays.equals(password, new char[password.length]));
+        } finally {
+            archive.delete();
+        }
+    }
+
+    public void testRestoreProgressCountsSelectedRecordsAndSuccessfulInsertions() throws Exception {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return;
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        TestCallLog callLog = new TestCallLog();
+        ContentResolver resolver = ContentResolver.wrap(callLog);
+        Context restoreContext = new ContextWrapper(context) {
+            @Override public ContentResolver getContentResolver() { return resolver; }
+        };
+        File archive = File.createTempFile("preview-test-", ".lsb", context.getCacheDir());
+        try {
+            String call = "{\"number\":\"5550100\",\"date\":1700000000000,\"duration\":57,\"type\":1}";
+            String rejectedCall = "{\"number\":\"5550101\",\"date\":1700000000000,\"duration\":57,\"type\":1}";
+            String json = "{\"schema\":2,\"sms\":[{}],\"calls\":[" + call + "," + call + "," + rejectedCall + "]}";
+            try (OutputStream raw = new FileOutputStream(archive);
+                 OutputStream output = ArchiveCrypto.openOutput(raw, null, new char[0], false)) {
+                output.write(json.getBytes(StandardCharsets.UTF_8));
+            }
+            try (ArchiveFormat.PreparedRestore prepared =
+                         ArchiveFormat.prepareRestore(context, Uri.fromFile(archive), new char[0])) {
+                List<List<Integer>> progress = new ArrayList<>();
+                RestoreEngine.RestoreSummary result = prepared.restore(restoreContext, false, true,
+                        (completed, total, restored) -> progress.add(Arrays.asList(completed, total, restored)));
+                assertEquals(Arrays.asList(
+                        Arrays.asList(0, 3, 0),
+                        Arrays.asList(1, 3, 1),
+                        Arrays.asList(2, 3, 1),
+                        Arrays.asList(3, 3, 1)), progress);
+                assertEquals(1, result.callsAdded);
+                assertEquals(1, result.duplicates);
+                assertEquals(1, result.failed);
+                assertEquals(1, callLog.rows.size());
+            }
         } finally {
             archive.delete();
         }
@@ -178,6 +217,7 @@ public class PreparedRestoreTest extends TestCase {
 
         @Override public Uri insert(Uri uri, ContentValues values) {
             assertEquals(CallLog.Calls.CONTENT_URI, uri);
+            if ("5550101".equals(values.getAsString("number"))) return null;
             rows.add(new ContentValues(values));
             return Uri.withAppendedPath(uri, String.valueOf(rows.size()));
         }

@@ -23,7 +23,10 @@ import java.io.IOException;
 import java.io.RandomAccessFile;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
 
 import junit.framework.TestCase;
 
@@ -209,8 +212,142 @@ public class ArchiveWriteLimitsTest extends TestCase {
         }
     }
 
+    public void testBackupProgressCountsBothScopesAndExcludesNestedRecords() throws Exception {
+        if (context == null) return;
+        provider.sms = children("body", "SMS message", 2);
+        provider.calls = children("number", "2025550100", 2);
+        MatrixCursor messages = new MatrixCursor(new String[]{"_id"});
+        messages.addRow(new Object[]{null});
+        messages.addRow(new Object[]{1L});
+        messages.addRow(new Object[]{null});
+        provider.mmsRows = messages;
+        provider.parts = row(new String[]{"ct", "text"}, "text/plain", "MMS text");
+        provider.addresses = row(new String[]{"address"}, "2025550101");
+        provider.rcs = true;
+
+        ArchiveFormat.BackupSummary summary = createWithProgress(true, true);
+        assertEquals(2, summary.smsCount);
+        assertEquals(2, summary.callCount);
+        assertEquals(1, summary.mmsCount);
+        assertEquals(1, summary.rcsCount);
+        assertEquals(1, summary.omittedAttachments);
+        for (String uri : Arrays.asList("content://sms", "content://call_log/calls",
+                "content://mms", "content://im/chat", "content://im/ft")) {
+            assertEquals(uri, 1, Collections.frequency(provider.queries, uri));
+        }
+        assertTrue(messages.isClosed());
+    }
+
+    public void testBackupProgressMessagesOnly() throws Exception {
+        if (context == null) return;
+        provider.sms = row(new String[]{"body"}, "SMS message");
+        provider.mmsRows = row(new String[]{"body"}, "MMS without an ID column");
+        provider.rcs = true;
+
+        ArchiveFormat.BackupSummary summary = createWithProgress(true, false);
+        assertEquals(1, summary.smsCount);
+        assertEquals(0, summary.callCount);
+        assertEquals(0, summary.mmsCount);
+        assertEquals(1, summary.rcsCount);
+        assertFalse(provider.queries.contains("content://call_log/calls"));
+    }
+
+    public void testBackupProgressCallsOnly() throws Exception {
+        if (context == null) return;
+        provider.calls = children("number", "2025550100", 3);
+
+        ArchiveFormat.BackupSummary summary = createWithProgress(false, true);
+        assertEquals(0, summary.smsCount);
+        assertEquals(3, summary.callCount);
+        assertEquals(0, summary.mmsCount);
+        assertEquals(0, summary.rcsCount);
+        assertEquals(Collections.singletonList("content://call_log/calls"), provider.queries);
+    }
+
+    public void testBackupProgressWithUnavailableOptionalProviders() throws Exception {
+        if (context == null) return;
+        provider.rcsDenied = true;
+
+        ArchiveFormat.BackupSummary summary = createWithProgress(true, false);
+        assertEquals(0, summary.smsCount);
+        assertEquals(0, summary.mmsCount);
+        assertEquals(0, summary.rcsCount);
+        String archive = new String(Files.readAllBytes(provider.archive.toPath()), StandardCharsets.UTF_8);
+        assertTrue(archive.contains("\"mms\":{\"status\":\"unavailable\""));
+        assertTrue(archive.contains("\"rcs\":{\"status\":\"unavailable\""));
+    }
+
+    public void testBackupProgressEncryptedWithRestrictedAccessCheck() throws Exception {
+        if (context == null) return;
+        provider.sms = row(new String[]{"body"}, "SMS message");
+        List<String> restrictedChecks = new ArrayList<>();
+        Context fakeAccess = new ContextWrapper(context) {
+            @Override public Object getSystemService(String name) {
+                if (!Context.APP_OPS_SERVICE.equals(name)) return super.getSystemService(name);
+                assertTrue(provider.queries.isEmpty());
+                restrictedChecks.add(name);
+                return null; // Exercise the guard without reading or changing the device's SMS access.
+            }
+        };
+        char[] password = "fixture-pass".toCharArray();
+        List<String> progress = new ArrayList<>();
+        ArchiveFormat.BackupSummary summary = ArchiveFormat.create(fakeAccess, DESTINATION, password,
+                true, true, false, true, (exported, total) -> progress.add(exported + "/" + total));
+        assertEquals(Collections.singletonList(Context.APP_OPS_SERVICE), restrictedChecks);
+        assertEquals(Arrays.asList("0/1", "1/1"), progress);
+        assertEquals(1, summary.smsCount);
+        assertTrue(Arrays.equals(new char[password.length], password));
+        try (ArchiveFormat.PreparedRestore prepared =
+                     ArchiveFormat.prepareRestore(context, DESTINATION, "fixture-pass".toCharArray())) {
+            assertTrue(prepared.encrypted);
+            assertEquals(summary.smsCount, prepared.summary.smsCount);
+        }
+    }
+
+    public void testBackupProgressDoesNotAdvanceForFailedRecordOrPublishPartialArchive() throws Exception {
+        if (context == null) return;
+        MatrixCursor messages = new MatrixCursor(new String[]{"body"});
+        messages.addRow(new Object[]{"Valid SMS message"});
+        messages.addRow(new Object[]{repeated('a', TOKEN_BYTES)});
+        provider.sms = messages;
+        byte[] original = {1, 2, 3};
+        Files.write(provider.archive.toPath(), original);
+        List<String> progress = new ArrayList<>();
+        try {
+            ArchiveFormat.create(context, DESTINATION, null, false, true, false, false,
+                    (exported, total) -> progress.add(exported + "/" + total));
+            fail("writer published an archive exceeding its restore limits");
+        } catch (ArchiveFormat.MetadataLimitException expected) {
+            assertEquals("backup metadata value is too large", expected.getMessage());
+        }
+        assertEquals(Arrays.asList("0/2", "1/2"), progress);
+        assertTrue(messages.isClosed());
+        assertTrue(Arrays.equals(original, Files.readAllBytes(provider.archive.toPath())));
+    }
+
     private ArchiveFormat.BackupSummary create() throws Exception {
         return ArchiveFormat.create(context, DESTINATION, null, false, true, false);
+    }
+
+    private ArchiveFormat.BackupSummary createWithProgress(boolean includeSms, boolean includeCalls)
+            throws Exception {
+        List<String> progress = new ArrayList<>();
+        ArchiveFormat.BackupSummary summary = ArchiveFormat.create(context, DESTINATION, null,
+                false, includeSms, includeCalls, false,
+                (exported, total) -> progress.add(exported + "/" + total));
+        int total = summary.smsCount + summary.callCount + summary.mmsCount + summary.rcsCount;
+        assertEquals(total + 1, progress.size());
+        for (int exported = 0; exported <= total; exported++) {
+            assertEquals(exported + "/" + total, progress.get(exported));
+        }
+        try (ArchiveFormat.PreparedRestore prepared =
+                     ArchiveFormat.prepareRestore(context, DESTINATION, new char[0])) {
+            assertEquals(summary.smsCount, prepared.summary.smsCount);
+            assertEquals(summary.callCount, prepared.summary.callsCount);
+            assertEquals(summary.mmsCount, prepared.summary.mmsCount);
+            assertEquals(summary.rcsCount, prepared.summary.rcsCount);
+        }
+        return summary;
     }
 
     private int inspectSmsCount() throws Exception {
@@ -260,22 +397,29 @@ public class ArchiveWriteLimitsTest extends TestCase {
     private static final class TestProvider extends ContentProvider {
         File archive;
         File attachment;
+        final List<String> queries = new ArrayList<>();
         Cursor sms;
+        Cursor calls;
+        Cursor mmsRows;
         Cursor parts;
         Cursor addresses;
         boolean mms;
         boolean conversation;
         boolean rcs;
+        boolean rcsDenied;
         int inserts;
 
         @Override public boolean onCreate() { return true; }
 
         @Override public Cursor query(Uri uri, String[] projection, String selection, String[] args,
                 String order) {
+            queries.add(uri.toString());
             switch (uri.toString()) {
                 case "content://sms": return sms == null ? new MatrixCursor(new String[]{"body"}) : sms;
+                case "content://call_log/calls": return calls;
                 case "content://mms":
                     if (projection != null) return new MatrixCursor(projection);
+                    if (mmsRows != null) return mmsRows;
                     if (!mms) return null;
                     return conversation ? row(new String[]{"_id", "thread_id"}, 1L, 99L)
                             : row(new String[]{"_id"}, 1L);
@@ -286,6 +430,7 @@ public class ArchiveWriteLimitsTest extends TestCase {
                 case "content://mms-sms/canonical-address/101":
                     return row(new String[]{"address"}, "2025550102");
                 case "content://im/chat":
+                    if (rcsDenied) throw new SecurityException("RCS provider is not accessible");
                     return rcs ? row(new String[]{"body", "address"}, "RCS message", "2025550103") : null;
                 case "content://im/ft":
                     return rcs ? row(new String[]{"_id"}, 1L) : null;

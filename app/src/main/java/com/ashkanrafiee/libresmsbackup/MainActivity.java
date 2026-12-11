@@ -1224,17 +1224,25 @@ public class MainActivity extends Activity {
                 content.setPadding(dp(24), dp(4), dp(24), dp(8));
                 operationMessage = text(message, 14, color(R.color.text_primary));
                 operationMessage.setPadding(0, 0, 0, dp(14)); content.addView(operationMessage);
-                operationProgress = new ProgressBar(this); operationProgress.setIndeterminate(true);
+                operationProgress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
                 content.addView(operationProgress, new LinearLayout.LayoutParams(-1, dp(8)));
                 operationDialog = new AlertDialog.Builder(this).setView(content).setCancelable(false).create();
                 operationDialog.setCanceledOnTouchOutside(false);
             }
             operationMessage.setText(message);
+            operationProgress.setIndeterminate(true);
             if (!operationDialog.isShowing()) operationDialog.show();
         } else if (operationDialog != null && operationDialog.isShowing()) {
             operationDialog.dismiss();
         }
         updateOperationControls();
+    }
+
+    private void showRecordProgress(String message, int completed, int total) {
+        operationMessage.setText(message);
+        operationProgress.setIndeterminate(false);
+        operationProgress.setMax(Math.max(1, total));
+        operationProgress.setProgress(completed);
     }
 
     private void updateOperationControls() {
@@ -1260,9 +1268,22 @@ public class MainActivity extends Activity {
             try {
                 if (BackupOptions.encrypted(this)) secret = EncryptionPassword.load(this);
                 if (BackupOptions.encrypted(this) && secret == null) throw new IllegalStateException(getString(R.string.encryption_password_missing));
+                long[] lastProgress = {0};
                 ArchiveFormat.BackupSummary summary = ArchiveFormat.create(this, destination[0], secret,
                         BackupOptions.encrypted(this), BackupOptions.includeSms(this), BackupOptions.includeCalls(this),
-                        BackupOptions.includeRestrictedMessages(this));
+                        BackupOptions.includeRestrictedMessages(this), (exported, total) -> {
+                            long now = SystemClock.uptimeMillis();
+                            if (exported > 1 && exported != total && now - lastProgress[0] < 100) return;
+                            lastProgress[0] = now;
+                            runOnUiThread(() -> {
+                                if (isDestroyed() || !operationBusy) return;
+                                String message = getString(R.string.backup_progress, exported, total);
+                                if (exported == total) {
+                                    message += "\n" + getString(R.string.backup_progress_saving);
+                                }
+                                showRecordProgress(message, exported, total);
+                            });
+                        });
                 destination[0] = ScheduleManager.publishBackupFile(this, destination[0]);
                 ScheduleManager.prefs(this).edit()
                         .putLong("manual_last_success", System.currentTimeMillis())
@@ -1341,13 +1362,9 @@ public class MainActivity extends Activity {
             }
         }
         if (session.step == RestoreSession.Step.WRITING) {
-            operationProgress.setIndeterminate(session.totalRecords == 0);
-            operationProgress.setMax(Math.max(1, session.totalRecords));
-            operationProgress.setProgress(session.completedRecords);
-            if (session.totalRecords > 0) {
-                operationMessage.setText(getString(R.string.restore_progress,
-                        session.completedRecords, session.totalRecords));
-            }
+            showRecordProgress(getString(R.string.restore_progress,
+                    session.completedRecords, session.totalRecords, session.restoredRecords),
+                    session.completedRecords, session.totalRecords);
         }
     }
 

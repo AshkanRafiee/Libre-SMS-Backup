@@ -15,7 +15,7 @@
   <a href="https://cafebazaar.ir/app/com.ashkanrafiee.libresmsbackup">Cafe Bazaar</a>
 </p>
 
-Keep a copy of your SMS, available MMS, and call history in a folder you choose. Back up now or set a schedule for the records you want to keep.
+Keep a copy of your SMS, available MMS, and call history in a folder you choose. See how many records have been processed during a manual backup or restore, or set a schedule for automatic backups.
 
 ## Private by design
 

@@ -37,6 +37,7 @@ final class RestoreSession {
     boolean smsRoleResultAccepted;
     int completedRecords;
     int totalRecords;
+    int restoredRecords;
     RestoreEngine.RestoreSummary summary;
     boolean previewFailed;
     int error;
@@ -177,13 +178,14 @@ final class RestoreSession {
             RestoreEngine.RestoreSummary result;
             long[] lastProgress = {0};
             try (ArchiveFormat.PreparedRestore owned = payload) {
-                result = owned.restore(application, includeSms, includeCalls, (completed, total) -> {
+                result = owned.restore(application, includeSms, includeCalls, (completed, total, restored) -> {
                     long now = SystemClock.uptimeMillis();
                     if (completed != total && completed > 1 && now - lastProgress[0] < 100) return;
                     lastProgress[0] = now;
                     main.post(() -> {
                         completedRecords = completed;
                         totalRecords = total;
+                        restoredRecords = restored;
                         changed();
                     });
                 });

@@ -51,6 +51,12 @@ public final class ArchiveFormat {
     private static final Uri RCS_FILE_URI = Uri.parse("content://im/ft");
     private ArchiveFormat() {}
 
+    @FunctionalInterface
+    public interface BackupProgressListener {
+        /** Reports serialized top-level records on the calling thread, before the archive is saved. */
+        void onProgress(int exported, int total);
+    }
+
     public static synchronized BackupSummary create(Context context, Uri destination, char[] password,
             boolean encrypted, boolean includeSms, boolean includeCalls) throws Exception {
         return create(context, destination, password, encrypted, includeSms, includeCalls, false);
@@ -59,64 +65,82 @@ public final class ArchiveFormat {
     public static synchronized BackupSummary create(Context context, Uri destination, char[] password,
             boolean encrypted, boolean includeSms, boolean includeCalls,
             boolean includeRestrictedMessages) throws Exception {
+        return create(context, destination, password, encrypted, includeSms, includeCalls,
+                includeRestrictedMessages, null);
+    }
+
+    public static synchronized BackupSummary create(Context context, Uri destination, char[] password,
+            boolean encrypted, boolean includeSms, boolean includeCalls,
+            boolean includeRestrictedMessages, BackupProgressListener listener) throws Exception {
         if (destination == null || (encrypted && password == null)) throw new IllegalArgumentException();
-        File temp = File.createTempFile("libresmsbackup-", ".tmp", context.getCacheDir());
-        int sms = 0;
-        int calls = 0;
-        int mms = 0;
-        int rcs = 0;
+        File temp = null;
+        BackupSummary summary;
         AttachmentCounts attachments = new AttachmentCounts();
         try {
+            if (includeRestrictedMessages) {
+                com.ashkanrafiee.libresmsbackup.SmsAccess.requireReadable(context);
+            }
+            temp = File.createTempFile("libresmsbackup-", ".tmp", context.getCacheDir());
             try (OutputStream raw = new BufferedOutputStream(new FileOutputStream(temp));
                  AttachmentJsonOutput payload = new AttachmentJsonOutput(new OutputStreamWriter(
-                         ArchiveCrypto.openOutput(raw, context, password, encrypted), StandardCharsets.UTF_8));
-                 JsonWriter json = new JsonWriter(payload)) {
+                          ArchiveCrypto.openOutput(raw, context, password, encrypted), StandardCharsets.UTF_8));
+                 JsonWriter json = new JsonWriter(payload);
+                 Cursor sms = includeSms ? queryRequired(context, Telephony.Sms.CONTENT_URI, "SMS") : null;
+                 Cursor calls = includeCalls ? queryRequired(context, CallLog.Calls.CONTENT_URI, "call-log") : null;
+                 Cursor mms = includeSms ? queryOptional(context, MMS_URI) : null;
+                 Cursor chats = includeSms ? queryOptional(context, RCS_CHAT_URI) : null) {
+                ExportProgress progress = listener == null ? null
+                        : new ExportProgress(listener, sms, calls, mms, chats);
                 json.beginObject();
                 json.name("schema").value(PAYLOAD_SCHEMA);
                 json.name("createdAtMs").value(System.currentTimeMillis());
                 json.name("androidApi").value(android.os.Build.VERSION.SDK_INT);
-                json.name("sms").beginArray();
-                if (includeRestrictedMessages) {
-                    com.ashkanrafiee.libresmsbackup.SmsAccess.requireReadable(context);
-                }
-                if (includeSms) {
-                    try (Cursor cursor = context.getContentResolver().query(
-                            Telephony.Sms.CONTENT_URI, null, null, null, "date ASC")) {
-                        if (cursor == null) throw new IOException("SMS provider unavailable");
-                        while (cursor.moveToNext()) {
-                            writeCursorRow(json, cursor, null);
-                            sms++;
-                        }
-                    }
-                }
-                json.endArray();
-                json.name("calls").beginArray();
-                if (includeCalls) {
-                    try (Cursor cursor = context.getContentResolver().query(
-                            CallLog.Calls.CONTENT_URI, null, null, null, "date ASC")) {
-                        if (cursor == null) throw new IOException("call-log provider unavailable");
-                        while (cursor.moveToNext()) {
-                            writeCursorRow(json, cursor, null);
-                            calls++;
-                        }
-                    }
-                }
-                json.endArray();
+                json.name("sms");
+                int smsCount = writeRows(json, sms, progress);
+                json.name("calls");
+                int callCount = writeRows(json, calls, progress);
                 json.name("mms");
-                mms = writeMmsSection(context, json, payload, includeSms, attachments);
+                int mmsCount = writeMmsSection(context, json, payload, includeSms, mms, attachments, progress);
                 json.name("rcs");
-                rcs = writeRcsSection(context, json, payload, includeSms, attachments);
+                int rcsCount = writeRcsSection(context, json, payload, includeSms, chats, attachments, progress);
                 json.endObject();
+                summary = new BackupSummary(smsCount, callCount, mmsCount, rcsCount, attachments.omitted);
                 // Closing JsonWriter also finalizes the encrypted payload.
             }
             copyFileToUri(context, temp, destination);
-            return new BackupSummary(sms, calls, mms, rcs, attachments.omitted);
+            return summary;
         } finally {
             if (password != null) Arrays.fill(password, '\0');
             // A failed operation leaves no usable archive at the app's cache location.
             // The destination, if interrupted, is missing the GCM tag and cannot be restored.
-            temp.delete();
+            if (temp != null) temp.delete();
         }
+    }
+
+    private static Cursor queryRequired(Context context, Uri uri, String provider) throws IOException {
+        Cursor cursor = context.getContentResolver().query(uri, null, null, null, "date ASC");
+        if (cursor == null) throw new IOException(provider + " provider unavailable");
+        return cursor;
+    }
+
+    private static Cursor queryOptional(Context context, Uri uri) {
+        try {
+            return context.getContentResolver().query(uri, null, null, null, "date ASC");
+        } catch (SecurityException | IllegalArgumentException unavailable) {
+            return null;
+        }
+    }
+
+    private static int writeRows(JsonWriter json, Cursor cursor, ExportProgress progress) throws IOException {
+        int count = 0;
+        json.beginArray();
+        if (cursor != null) while (cursor.moveToNext()) {
+            writeCursorRow(json, cursor, null);
+            count++;
+            if (progress != null) progress.recordWritten();
+        }
+        json.endArray();
+        return count;
     }
 
     public static synchronized PreparedRestore prepareRestore(Context context, Uri source, char[] password)
@@ -291,7 +315,8 @@ public final class ArchiveFormat {
     }
 
     private static int writeMmsSection(Context context, JsonWriter json, AttachmentJsonOutput payload,
-            boolean enabled, AttachmentCounts attachments) throws IOException {
+            boolean enabled, Cursor messages, AttachmentCounts attachments, ExportProgress progress)
+            throws IOException {
         json.beginObject();
         json.name("status");
         if (!enabled) {
@@ -302,16 +327,13 @@ public final class ArchiveFormat {
             json.endObject();
             return 0;
         }
-        Cursor messages = null;
+        json.value(messages != null ? "available" : "unavailable");
+        json.name("messages").beginArray();
         int count = 0;
-        try {
-            messages = context.getContentResolver().query(MMS_URI, null, null, null, "date ASC");
-            if (messages == null) throw new IOException("MMS provider unavailable");
-            json.value("available");
-            json.name("messages").beginArray();
-            while (messages.moveToNext()) {
-                int idIndex = messages.getColumnIndex("_id");
-                if (idIndex < 0 || messages.isNull(idIndex)) continue;
+        if (messages != null) {
+            int idIndex = messages.getColumnIndex("_id");
+            while (idIndex >= 0 && messages.moveToNext()) {
+                if (messages.isNull(idIndex)) continue;
                 String ref = String.valueOf(messages.getLong(idIndex));
                 MmsMetadata metadata = new MmsMetadata(ref);
                 json.beginObject();
@@ -332,18 +354,10 @@ public final class ArchiveFormat {
                 writeMmsThreadRecipients(context, json, messages, metadata);
                 json.endObject();
                 count++;
+                if (progress != null) progress.recordWritten();
             }
-            json.endArray();
-        } catch (SecurityException | IllegalArgumentException | IOException e) {
-            // MMS is an optional provider. An unavailable provider must be recorded
-            // as unavailable rather than making an otherwise valid SMS backup fail.
-            if (messages == null) {
-                json.value("unavailable");
-                json.name("messages").beginArray().endArray();
-            } else throw e;
-        } finally {
-            if (messages != null) messages.close();
         }
+        json.endArray();
         json.endObject();
         return count;
     }
@@ -547,7 +561,8 @@ public final class ArchiveFormat {
     }
 
     private static int writeRcsSection(Context context, JsonWriter json, AttachmentJsonOutput payload,
-            boolean enabled, AttachmentCounts attachments) throws IOException {
+            boolean enabled, Cursor chats, AttachmentCounts attachments, ExportProgress progress)
+            throws IOException {
         json.beginObject();
         if (!enabled) {
             json.name("status").value("not_selected");
@@ -556,21 +571,19 @@ public final class ArchiveFormat {
             json.endObject();
             return 0;
         }
+        json.name("status").value(chats != null ? "available" : "unavailable");
         int count = 0;
-        Cursor chats = null;
-        try {
-            chats = context.getContentResolver().query(RCS_CHAT_URI, null, null, null, "date ASC");
-            if (chats == null) throw new IOException("RCS provider unavailable");
-            json.name("status").value("available");
-            json.name("chats").beginArray();
-            while (chats.moveToNext()) {
-                json.beginObject();
-                json.name("row"); writeCursorRow(json, chats, null);
-                json.endObject();
-                count++;
-            }
-            json.endArray();
-            json.name("files").beginArray();
+        json.name("chats").beginArray();
+        if (chats != null) while (chats.moveToNext()) {
+            json.beginObject();
+            json.name("row"); writeCursorRow(json, chats, null);
+            json.endObject();
+            count++;
+            if (progress != null) progress.recordWritten();
+        }
+        json.endArray();
+        json.name("files").beginArray();
+        if (chats != null) {
             try (Cursor files = queryRcsFiles(context)) {
                 if (files != null) while (files.moveToNext()) {
                     json.beginObject();
@@ -583,16 +596,8 @@ public final class ArchiveFormat {
                     json.endObject();
                 }
             }
-            json.endArray();
-        } catch (SecurityException | IllegalArgumentException | IOException e) {
-            if (chats == null) {
-                json.name("status").value("unavailable");
-                json.name("chats").beginArray().endArray();
-                json.name("files").beginArray().endArray();
-            } else throw e;
-        } finally {
-            if (chats != null) chats.close();
         }
+        json.endArray();
         json.endObject();
         return count;
     }
@@ -618,6 +623,41 @@ public final class ArchiveFormat {
             while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
             output.flush();
             Arrays.fill(buffer, (byte) 0);
+        }
+    }
+
+    private static final class ExportProgress {
+        private final BackupProgressListener listener;
+        private final int total;
+        private int exported;
+
+        ExportProgress(BackupProgressListener listener, Cursor sms, Cursor calls, Cursor mms, Cursor chats) {
+            this.listener = listener;
+            total = Math.toIntExact((long) rowCount(sms) + rowCount(calls) + rowCount(chats) + mmsCount(mms));
+            listener.onProgress(0, total);
+        }
+
+        void recordWritten() {
+            listener.onProgress(++exported, total);
+        }
+
+        private static int rowCount(Cursor cursor) {
+            return cursor == null ? 0 : cursor.getCount();
+        }
+
+        private static int mmsCount(Cursor cursor) {
+            if (cursor == null) return 0;
+            int idIndex = cursor.getColumnIndex("_id");
+            if (idIndex < 0) return 0;
+
+            // Validate IDs on the export cursor itself. Only inspect the ID and rewind;
+            // Android can page subsequent CursorWindows without keeping all rows in memory.
+            int count = 0;
+            while (cursor.moveToNext()) {
+                if (!cursor.isNull(idIndex)) count++;
+            }
+            cursor.moveToPosition(-1);
+            return count;
         }
     }
 

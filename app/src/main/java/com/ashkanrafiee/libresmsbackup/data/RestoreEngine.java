@@ -55,7 +55,8 @@ public final class RestoreEngine {
     };
 
     public interface ProgressListener {
-        void onProgress(int completed, int total);
+        /** Completed includes duplicates and failures; restored counts successful insertions. */
+        void onProgress(int completed, int total, int restored);
     }
 
     private RestoreEngine() {}
@@ -170,27 +171,26 @@ public final class RestoreEngine {
         LruCache<String, Long> threadIds = new LruCache<>(256);
         int total = (includeSms ? preview.smsCount : 0) + (includeCalls ? preview.callsCount : 0)
                 + (includeMms ? preview.mmsCount : 0) + (includeRcs ? preview.rcsCount : 0);
-        int[] completed = {0};
-        reportProgress(listener, completed[0], total);
         RestoreSummary result = new RestoreSummary();
+        reportProgress(listener, result, total);
         reader.beginObject();
         while (reader.hasNext()) {
             String name = reader.nextName();
             if ("sms".equals(name)) {
                 if (includeSms) restoreArray(reader, resolver, Telephony.Sms.CONTENT_URI, true, index, result,
-                        threadIds, listener, completed, total);
+                        threadIds, listener, total);
                 else reader.skipValue();
             } else if ("calls".equals(name)) {
                 if (includeCalls) restoreArray(reader, resolver, CallLog.Calls.CONTENT_URI, false, index, result,
-                        null, listener, completed, total);
+                        null, listener, total);
                 else reader.skipValue();
             } else if ("mms".equals(name)) {
                 if (includeMms) restoreMmsSection(context, reader, plaintext, index, result, mmsProviderAvailable,
-                        listener, completed, total);
+                        listener, total);
                 else reader.skipValue();
             } else if ("rcs".equals(name)) {
                 if (includeRcs) restoreRcsSection(reader, resolver, index, result,
-                        threadIds, listener, completed, total);
+                        threadIds, listener, total);
                 else reader.skipValue();
             } else {
                 reader.skipValue();
@@ -334,7 +334,7 @@ public final class RestoreEngine {
     private static void restoreArray(JsonReader reader, ContentResolver resolver, Uri uri,
             boolean sms, RestoreIndex index, RestoreSummary result,
             LruCache<String, Long> threadIds,
-            ProgressListener listener, int[] completed, int total) throws IOException {
+            ProgressListener listener, int total) throws IOException {
         MessageDigest digest = keyDigest();
         int scope = sms ? SMS_INDEX : CALL_INDEX;
         reader.beginArray();
@@ -343,7 +343,7 @@ public final class RestoreEngine {
             String key = keyFor(values, sms, digest);
             if (index.contains(scope, key)) {
                 result.duplicates++;
-                reportProgress(listener, ++completed[0], total);
+                reportProgress(listener, result, total);
                 continue;
             }
             boolean inserted;
@@ -370,7 +370,7 @@ public final class RestoreEngine {
             } else {
                 result.failed++;
             }
-            reportProgress(listener, ++completed[0], total);
+            reportProgress(listener, result, total);
         }
         reader.endArray();
     }
@@ -503,7 +503,7 @@ public final class RestoreEngine {
 
     private static void restoreMmsSection(Context context, JsonReader reader, FileChannel plaintext,
             RestoreIndex index, RestoreSummary result, boolean providerAvailable,
-            ProgressListener listener, int[] completed, int total) throws IOException {
+            ProgressListener listener, int total) throws IOException {
         reader.beginObject();
         while (reader.hasNext()) {
             String name = reader.nextName();
@@ -512,7 +512,7 @@ public final class RestoreEngine {
                 while (reader.hasNext()) {
                     if (providerAvailable) restoreMmsMessage(context, reader, plaintext, index, result);
                     else { reader.skipValue(); result.failed++; }
-                    reportProgress(listener, ++completed[0], total);
+                    reportProgress(listener, result, total);
                 }
                 reader.endArray();
             } else reader.skipValue();
@@ -772,7 +772,7 @@ public final class RestoreEngine {
     private static void restoreRcsSection(JsonReader reader, ContentResolver resolver,
             RestoreIndex index, RestoreSummary result,
             LruCache<String, Long> threadIds,
-            ProgressListener listener, int[] completed, int total) throws IOException {
+            ProgressListener listener, int total) throws IOException {
         MessageDigest digest = keyDigest();
         reader.beginObject();
         while (reader.hasNext()) {
@@ -792,7 +792,7 @@ public final class RestoreEngine {
                     String address = firstString(row, "address", "remote_uri", "from", "to", "number");
                     if (body == null || address == null) {
                         result.failed++;
-                        reportProgress(listener, ++completed[0], total);
+                        reportProgress(listener, result, total);
                         continue;
                     }
                     ContentValues sms = new ContentValues();
@@ -820,7 +820,7 @@ public final class RestoreEngine {
                             result.rcsAdded++;
                         } else result.failed++;
                     }
-                    reportProgress(listener, ++completed[0], total);
+                    reportProgress(listener, result, total);
                 }
                 reader.endArray();
             } else reader.skipValue();
@@ -836,8 +836,11 @@ public final class RestoreEngine {
         return null;
     }
 
-    private static void reportProgress(ProgressListener listener, int completed, int total) {
-        if (listener != null) listener.onProgress(completed, total);
+    private static void reportProgress(ProgressListener listener, RestoreSummary result, int total) {
+        if (listener == null) return;
+        int restored = result.smsAdded + result.callsAdded + result.mmsAdded + result.rcsAdded;
+        int completed = restored + result.duplicates + result.failed;
+        listener.onProgress(completed, total, restored);
     }
 
     private static void seedExistingMmsKeys(RestoreIndex index, ContentResolver resolver) throws IOException {
