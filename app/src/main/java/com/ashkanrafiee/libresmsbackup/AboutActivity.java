@@ -2,20 +2,35 @@ package com.ashkanrafiee.libresmsbackup;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.Context;
 import android.content.Intent;
+import android.content.res.ColorStateList;
+import android.content.res.Configuration;
+import android.content.res.Resources;
+import android.graphics.Insets;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
 import android.net.Uri;
-import android.os.Bundle;
 import android.os.Build;
-import android.text.TextUtils;
+import android.os.Bundle;
+import android.text.BidiFormatter;
+import android.text.TextDirectionHeuristics;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowInsets;
+import android.widget.Button;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
+
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 
 /** Transparent project information and privacy page. */
 public class AboutActivity extends Activity {
@@ -25,84 +40,276 @@ public class AboutActivity extends Activity {
     private static final String CONTACT_EMAIL = "libresmsbackup.eject095@passmail.net";
     private static final String CONTACT = "mailto:" + CONTACT_EMAIL;
     private static final String DONATION = WEBSITE + "#donate";
+    private static final int MATCH = LinearLayout.LayoutParams.MATCH_PARENT;
+    private static final int WRAP = LinearLayout.LayoutParams.WRAP_CONTENT;
+
+    private AlertDialog activeDialog;
 
     private int dp(float value) { return (int) (value * getResources().getDisplayMetrics().density + .5f); }
-    private int color(int id) { return getResources().getColor(id); }
+    private int color(int id) { return getColor(id); }
 
-    @Override protected void attachBaseContext(android.content.Context base) {
+    @Override protected void attachBaseContext(Context base) {
         super.attachBaseContext(ThemeMode.wrap(LocaleHelper.wrap(base)));
     }
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
-        getWindow().setStatusBarColor(color(R.color.bg));
-        LinearLayout root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL); applyLocaleDirection(root);
-        root.setPadding(dp(20), dp(14), dp(20), dp(14)); root.setBackgroundColor(color(R.color.bg));
-        root.setOnApplyWindowInsetsListener((view, insets) -> {
-            int top; int bottom;
-            if (android.os.Build.VERSION.SDK_INT >= 30) {
-                android.graphics.Insets bars = insets.getInsets(WindowInsets.Type.systemBars()); top = bars.top; bottom = bars.bottom;
-            } else { top = insets.getSystemWindowInsetTop(); bottom = insets.getSystemWindowInsetBottom(); }
-            view.setPadding(dp(20), top + dp(14), dp(20), bottom + dp(14)); return insets;
-        }); setContentView(root);
+        Configuration config = getResources().getConfiguration();
+        boolean rtl = config.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
+        FrameLayout host = new FrameLayout(this);
+        host.setBackgroundColor(color(R.color.bg));
+        host.setLayoutDirection(config.getLayoutDirection());
+        host.setOnApplyWindowInsetsListener((view, insets) -> {
+            if (Build.VERSION.SDK_INT >= 30) {
+                Insets edges = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+                view.setPadding(edges.left, edges.top, edges.right, edges.bottom);
+            } else {
+                view.setPadding(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(),
+                        insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
+            }
+            return insets;
+        });
+        setContentView(host);
 
+        LinearLayout root = column();
+        root.setPadding(dp(20), dp(14), dp(20), 0);
+        host.addView(root, new FrameLayout.LayoutParams(config.screenWidthDp >= 640 ? dp(600) : MATCH,
+                MATCH, Gravity.CENTER_HORIZONTAL));
+        root.addView(toolbar(rtl), spacing(0, 16));
+
+        ScrollView scroll = new ScrollView(this);
+        scroll.setId(R.id.about_scroll);
+        LinearLayout body = column();
+        body.setPadding(0, 0, 0, dp(16));
+        scroll.addView(body, new ScrollView.LayoutParams(MATCH, WRAP));
+        root.addView(scroll, new LinearLayout.LayoutParams(MATCH, 0, 1));
+
+        body.addView(appHeader(config), spacing(0, 16));
+        LinearLayout report = actionRow(R.string.about_report_issue_label,
+                getString(R.string.about_report_issue_summary), rtl, false, v -> showReportDialog());
+        report.setId(R.id.about_report_issue);
+        body.addView(report, spacing(0, 20));
+        body.addView(description(), spacing(0, 12));
+        addLink(body, rtl, R.string.about_created_by_label, "Ashkan Rafiee", "https://ashkanrafiee.com/");
+        addLink(body, rtl, R.string.about_license_label, "GNU General Public License v3.0", SOURCE + "/blob/main/LICENSE");
+        addLink(body, rtl, R.string.about_source_label, "github.com/AshkanRafiee/Libre-SMS-Backup", SOURCE);
+        addLink(body, rtl, R.string.about_website_label, "libresmsbackup.ashkanrafiee.com", WEBSITE);
+        addLink(body, rtl, R.string.about_suggestions_label, "github.com/AshkanRafiee/Libre-SMS-Backup/issues", ISSUES);
+        addLink(body, rtl, R.string.about_contact_label, CONTACT_EMAIL, CONTACT);
+        addLink(body, rtl, R.string.about_donate_label, "libresmsbackup.ashkanrafiee.com/#donate", DONATION);
+
+        TextView footer = text(getString(R.string.about_footer, displayVersion()), 12, R.color.subtitle);
+        footer.setGravity(Gravity.CENTER);
+        body.addView(footer, spacing(8, 0));
+    }
+
+    private View toolbar(boolean rtl) {
+        LinearLayout bar = new LinearLayout(this);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        TextView back = new TextView(this) {
+            @Override public CharSequence getAccessibilityClassName() {
+                return Button.class.getName();
+            }
+        };
+        back.setText(rtl ? "›" : "‹");
+        back.setTextSize(30);
+        back.setTextColor(color(R.color.text_primary));
+        back.setGravity(Gravity.CENTER);
+        back.setTextDirection(View.TEXT_DIRECTION_LTR);
+        back.setContentDescription(getString(R.string.about_back));
+        back.setBackground(cardBackground(R.color.button_surface, 24));
+        back.setOnClickListener(v -> finish());
+        back.setFocusable(true);
+        bar.addView(back, new LinearLayout.LayoutParams(dp(48), dp(48)));
+        TextView title = heading(getString(R.string.about_title), 26);
+        if (Build.VERSION.SDK_INT >= 28) title.setAccessibilityHeading(true);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, WRAP, 1);
+        params.setMarginStart(dp(12));
+        bar.addView(title, params);
+        return bar;
+    }
+
+    private View appHeader(Configuration config) {
+        boolean stacked = config.screenWidthDp < 360 || config.fontScale >= 1.5f;
+        String name = getString(R.string.app_name);
+        String tagline = getString(R.string.tagline_offline_encrypted);
+        String hint = getString(R.string.about_whats_new_hint);
+        LinearLayout hero = actionCard(name + "\n" + tagline + "\n" + hint,
+                R.color.hero_grad_end, 24, v -> showReleaseNotes());
+        hero.setId(R.id.about_hero);
+        hero.setOrientation(stacked ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
+        hero.setGravity(stacked ? Gravity.CENTER_HORIZONTAL : Gravity.CENTER_VERTICAL);
+        hero.setPadding(dp(20), dp(20), dp(20), dp(20));
+
+        ImageView logo = new ImageView(this);
+        logo.setImageResource(R.mipmap.ic_launcher);
+        logo.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        hero.addView(logo, new LinearLayout.LayoutParams(dp(68), dp(68)));
+
+        LinearLayout labels = column();
+        labels.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        int alignment = stacked ? Gravity.CENTER_HORIZONTAL : Gravity.START;
+        TextView title = heading(name, 26);
+        title.setGravity(alignment);
+        labels.addView(title, spacing(0, 0));
+        TextView detail = text(tagline, 14, R.color.subtitle);
+        detail.setGravity(alignment);
+        labels.addView(detail, spacing(4, 0));
+        TextView whatsNew = text(hint, 14, R.color.link);
+        whatsNew.setGravity(alignment);
+        labels.addView(whatsNew, spacing(8, 0));
+        LinearLayout.LayoutParams params = stacked ? spacing(12, 0)
+                : new LinearLayout.LayoutParams(0, WRAP, 1);
+        if (!stacked) params.setMarginStart(dp(16));
+        hero.addView(labels, params);
+        return hero;
+    }
+
+    private View description() {
+        LinearLayout section = column();
+        section.setPaddingRelative(dp(16), 0, dp(16), 0);
+        TextView heading = heading(getString(R.string.about_section_heading), 15);
+        if (Build.VERSION.SDK_INT >= 28) heading.setAccessibilityHeading(true);
+        section.addView(heading, spacing(0, 6));
+        TextView body = text(getString(R.string.about_section_body), 14, R.color.subtitle);
+        body.setLineSpacing(dp(2), 1f);
+        section.addView(body, spacing(0, 0));
+        return section;
+    }
+
+    private void addLink(LinearLayout body, boolean rtl, int title, String value, String url) {
+        body.addView(actionRow(title, value, rtl, true, v -> open(url)), spacing(0, 8));
+    }
+
+    private LinearLayout actionRow(int titleResource, String value, boolean rtl, boolean isLink,
+            View.OnClickListener click) {
+        String title = getString(titleResource);
+        LinearLayout row = actionCard(title + "\n" + value, R.color.panel, 16, click);
+        row.setMinimumHeight(dp(48));
+        row.setPaddingRelative(dp(16), dp(12), dp(16), dp(12));
+        row.setGravity(Gravity.CENTER_VERTICAL);
+
+        LinearLayout labels = column();
+        labels.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        labels.addView(heading(title, 15), spacing(0, 0));
+        TextView detail = text(value, 14, isLink ? R.color.link : R.color.muted);
+        if (isLink) detail.setTextDirection(View.TEXT_DIRECTION_LTR);
+        labels.addView(detail, spacing(4, 0));
+        row.addView(labels, new LinearLayout.LayoutParams(0, WRAP, 1));
+
+        TextView chevron = text(rtl ? "‹" : "›", 24, R.color.link);
+        chevron.setTextDirection(View.TEXT_DIRECTION_LTR);
+        chevron.setPaddingRelative(dp(12), 0, 0, 0);
+        chevron.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        row.addView(chevron, new LinearLayout.LayoutParams(WRAP, WRAP));
+        return row;
+    }
+
+    private LinearLayout actionCard(String label, int fill, int radius, View.OnClickListener click) {
+        LinearLayout card = new LinearLayout(this) {
+            @Override public CharSequence getAccessibilityClassName() {
+                return Button.class.getName();
+            }
+        };
+        card.setBackground(cardBackground(fill, radius));
+        card.setContentDescription(label);
+        card.setOnClickListener(click);
+        card.setFocusable(true);
+        return card;
+    }
+
+    private RippleDrawable cardBackground(int fill, int radius) {
+        GradientDrawable shape = new GradientDrawable();
+        shape.setColor(color(fill));
+        shape.setCornerRadius(dp(radius));
+        int ripple = (color(R.color.link) & 0x00ffffff) | 0x26000000;
+        return new RippleDrawable(ColorStateList.valueOf(ripple), shape, null);
+    }
+
+    private LinearLayout column() {
+        LinearLayout layout = new LinearLayout(this);
+        layout.setOrientation(LinearLayout.VERTICAL);
+        return layout;
+    }
+
+    private TextView text(String value, int size, int textColor) {
+        TextView view = new TextView(this);
+        view.setText(value);
+        view.setTextSize(size);
+        view.setTextColor(color(textColor));
+        view.setTextDirection(View.TEXT_DIRECTION_LOCALE);
+        return view;
+    }
+
+    private TextView heading(String value, int size) {
+        TextView view = text(value, size, R.color.text_primary);
+        view.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        return view;
+    }
+
+    private LinearLayout.LayoutParams spacing(int top, int bottom) {
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(MATCH, WRAP);
+        params.topMargin = dp(top);
+        params.bottomMargin = dp(bottom);
+        return params;
+    }
+
+    private void open(String url) {
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+        } catch (android.content.ActivityNotFoundException | SecurityException unavailable) {
+            Toast.makeText(this, R.string.about_no_browser, Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private String displayVersion() {
         boolean rtl = getResources().getConfiguration().getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
-        LinearLayout bar = new LinearLayout(this); bar.setGravity(Gravity.CENTER_VERTICAL);
-        TextView back = text(rtl ? "›" : "‹", 34, color(R.color.text_primary)); back.setGravity(Gravity.CENTER); back.setOnClickListener(v -> finish());
-        bar.addView(back, new LinearLayout.LayoutParams(dp(42), dp(48)));
-        TextView title = text(getString(R.string.about_title), 21, color(R.color.text_primary));
-        LinearLayout.LayoutParams titleParams = new LinearLayout.LayoutParams(-2, -2); titleParams.setMarginStart(dp(10)); bar.addView(title, titleParams);
-        root.addView(bar, margins(0, 0, 0, 12));
-
-        ScrollView scroll = new ScrollView(this); scroll.setFillViewport(true); scroll.setVerticalScrollBarEnabled(false);
-        LinearLayout body = new LinearLayout(this); body.setOrientation(LinearLayout.VERTICAL); scroll.addView(body, new ScrollView.LayoutParams(-1, -1));
-        root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
-
-        LinearLayout hero = new LinearLayout(this); hero.setOrientation(LinearLayout.VERTICAL); hero.setGravity(Gravity.CENTER_HORIZONTAL);
-        hero.setPadding(dp(20), dp(18), dp(20), dp(18)); hero.setBackground(rounded(color(R.color.hero_grad_end), 22));
-        TextView mark = text("LSB", 18, color(R.color.accent_ink)); mark.setGravity(Gravity.CENTER); mark.setTypeface(null, Typeface.BOLD); mark.setBackground(rounded(color(R.color.accent), 16));
-        hero.addView(mark, new LinearLayout.LayoutParams(dp(56), dp(56)));
-        TextView appTitle = text(getString(R.string.app_name), 24, color(R.color.text_primary)); appTitle.setPadding(0, dp(14), 0, dp(2)); hero.addView(appTitle);
-        hero.addView(text(getString(R.string.tagline_offline_encrypted), 13, color(R.color.subtitle)));
-        body.addView(hero, margins(0, 0, 0, 14));
-        body.addView(section(getString(R.string.about_section_heading), getString(R.string.about_section_body)), margins(0, 0, 0, 8));
-        body.addView(info(getString(R.string.about_created_by_label), "Ashkan Rafiee", v -> open("https://ashkanrafiee.com")), margins(0, 0, 0, 6));
-        body.addView(info(getString(R.string.about_license_label), "GNU General Public License v3.0", v -> open(SOURCE + "/blob/main/LICENSE")), margins(0, 0, 0, 6));
-        body.addView(info(getString(R.string.about_source_label), "github.com/AshkanRafiee/Libre-SMS-Backup", v -> open(SOURCE)), margins(0, 0, 0, 6));
-         body.addView(info(getString(R.string.about_website_label), "libresmsbackup.ashkanrafiee.com", v -> open(WEBSITE)), margins(0, 0, 0, 6));
-         body.addView(info(getString(R.string.about_suggestions_label), "github.com/AshkanRafiee/Libre-SMS-Backup/issues", v -> open(ISSUES)), margins(0, 0, 0, 6));
-         body.addView(info(getString(R.string.about_contact_label), "libresmsbackup.eject095@passmail.net", v -> open(CONTACT)), margins(0, 0, 0, 6));
-         body.addView(info(getString(R.string.about_donate_label), "libresmsbackup.ashkanrafiee.com/#donate", v -> open(DONATION)), margins(0, 0, 0, 14));
-         TextView report = text(getString(R.string.about_report_issue_label), 12, color(R.color.link));
-         report.setGravity(Gravity.CENTER); report.setTypeface(null, Typeface.BOLD);
-         report.setPaintFlags(report.getPaintFlags() | android.graphics.Paint.UNDERLINE_TEXT_FLAG);
-         report.setPadding(0, dp(4), 0, dp(10)); report.setOnClickListener(v -> showReportDialog());
-         body.addView(report, new LinearLayout.LayoutParams(-1, -2));
-         TextView footer = text(getString(R.string.about_footer, BuildConfig.VERSION_NAME), 11, color(R.color.text_tertiary)); footer.setGravity(Gravity.CENTER); body.addView(footer);
+        return BidiFormatter.getInstance(rtl).unicodeWrap(BuildConfig.VERSION_NAME, TextDirectionHeuristics.LTR);
     }
 
-    private TextView text(String value, float size, int textColor) { TextView view = new TextView(this); view.setText(value); view.setTextSize(size); view.setTextColor(textColor); if (Build.VERSION.SDK_INT >= 17) view.setTextDirection(View.TEXT_DIRECTION_LOCALE); return view; }
-    private void applyLocaleDirection(View view) { if (Build.VERSION.SDK_INT >= 17) { view.setLayoutDirection(getResources().getConfiguration().getLayoutDirection()); view.setTextDirection(View.TEXT_DIRECTION_LOCALE); } }
-    private TextView section(String heading, String body) { TextView view = text(heading + "\n" + body, 12, color(R.color.muted)); view.setLineSpacing(2, 1.05f); return view; }
-    private LinearLayout info(String heading, String value, View.OnClickListener click) {
-        LinearLayout box = new LinearLayout(this); box.setOrientation(LinearLayout.VERTICAL); box.setPadding(dp(16), dp(13), dp(16), dp(13)); box.setBackground(rounded(color(R.color.panel), 15));
-        box.addView(text(heading, 12, color(R.color.muted)));
-         TextView valueView = text(value, 14, click == null ? color(R.color.text_primary) : color(R.color.link)); if (Build.VERSION.SDK_INT >= 17) valueView.setTextDirection(View.TEXT_DIRECTION_LTR); valueView.setPadding(0, dp(5), 0, 0); valueView.setMaxLines(2); valueView.setEllipsize(TextUtils.TruncateAt.END);
-        if (click != null) { valueView.setPaintFlags(valueView.getPaintFlags() | android.graphics.Paint.UNDERLINE_TEXT_FLAG); box.setOnClickListener(click); }
-        box.addView(valueView); return box;
+    private void showReleaseNotes() {
+        showDialog(new AlertDialog.Builder(this)
+                .setTitle(getString(R.string.about_whats_new_in_version, displayVersion()))
+                .setMessage(readReleaseNotes())
+                .setPositiveButton(android.R.string.ok, null)
+                .create());
     }
-    private GradientDrawable rounded(int fill, float radius) { GradientDrawable drawable = new GradientDrawable(); drawable.setColor(fill); drawable.setCornerRadius(dp(radius)); return drawable; }
-    private LinearLayout.LayoutParams margins(int left, int top, int right, int bottom) { LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2); p.setMargins(dp(left), dp(top), dp(right), dp(bottom)); return p; }
-    private void open(String url) { try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url))); } catch (Exception ignored) { android.widget.Toast.makeText(this, getString(R.string.about_no_browser), android.widget.Toast.LENGTH_SHORT).show(); } }
+
+    private String readReleaseNotes() {
+        StringBuilder notes = new StringBuilder();
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(
+                getResources().openRawResource(R.raw.release_notes), StandardCharsets.UTF_8))) {
+            String line;
+            while ((line = reader.readLine()) != null) notes.append(line).append('\n');
+        } catch (IOException | Resources.NotFoundException unavailable) {
+            notes.setLength(0);
+        }
+        String result = notes.toString().trim();
+        return result.isEmpty() ? getString(R.string.about_whats_new_unavailable) : result;
+    }
+
+    private void showDialog(AlertDialog dialog) {
+        if (activeDialog != null) activeDialog.dismiss();
+        activeDialog = dialog;
+        dialog.setOnDismissListener(dismissed -> {
+            if (activeDialog == dismissed) activeDialog = null;
+        });
+        dialog.show();
+    }
+
+    @Override protected void onDestroy() {
+        if (activeDialog != null) activeDialog.dismiss();
+        super.onDestroy();
+    }
 
     private void showReportDialog() {
-        new AlertDialog.Builder(this)
+        showDialog(new AlertDialog.Builder(this)
                 .setTitle(getString(R.string.report_issue_title))
                 .setMessage(getString(R.string.report_issue_consent_message))
                 .setNegativeButton(getString(R.string.action_cancel), null)
                 .setNeutralButton(getString(R.string.report_issue_without_diagnostics), (dialog, which) -> shareReport(false))
                 .setPositiveButton(getString(R.string.report_issue_with_diagnostics), (dialog, which) -> shareReport(true))
-                .show();
+                .create());
     }
 
     private void shareReport(boolean includeDiagnostics) {

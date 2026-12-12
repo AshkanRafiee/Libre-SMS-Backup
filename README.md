@@ -41,6 +41,6 @@ Libre SMS Backup has **no Android internet permission** and does not ask for Con
 
 ## Before you start
 
-Requires **Android 8.0+**. SMS/MMS restore may need the default SMS role temporarily; incoming MMS isn't handled while Libre SMS Backup holds it. Restricted-message backups pause scheduling, and RCS coverage depends on your device. See the [user guide](docs/USER-GUIDE.md) before switching phones or resetting one.
+Requires **Android 8.0+**. SMS/MMS restore may need the default SMS role temporarily; incoming MMS isn't handled while Libre SMS Backup holds it. Restricted-message backups pause scheduling, and RCS coverage depends on your device. See the [user guide](docs/USER-GUIDE.md) before switching phones or resetting one. Find what’s new in **About**, even offline.
 
 [Privacy policy](PRIVACY.md) · [GPL‑3.0 license](LICENSE) · [Report an issue](https://github.com/AshkanRafiee/Libre-SMS-Backup/issues)

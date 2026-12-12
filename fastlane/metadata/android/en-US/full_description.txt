@@ -2,6 +2,7 @@ Back up your SMS, available MMS, and call history without giving the app interne
 
 • Choose what to back up: messages, call logs, or both.
 • Follow progress: see how many records have been processed during manual backups and restores.
+• See what’s new in About, even offline.
 • Back up automatically: schedule daily, weekly, or monthly runs at a time you choose.
 • Control what stays: keep the newest backup sets, keep them all, or keep the newest available backup for each day, week, and month within windows you choose. The app trims older sets after a successful backup.
 • Protect new backups with a password: AES-256-GCM encryption is optional and off by default. Keep the original password to restore an encrypted archive.

@@ -1,0 +1,3 @@
+Manual backups now show how many records have been exported. Restores show how many records have been processed and how many were successfully restored.
+
+The About screen has a new design. Tap the app card to see what’s new, even offline.
