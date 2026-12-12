@@ -79,16 +79,13 @@ public class AboutActivity extends Activity {
 
         ScrollView scroll = new ScrollView(this);
         scroll.setId(R.id.about_scroll);
+        scroll.setVerticalScrollBarEnabled(false);
         LinearLayout body = column();
         body.setPadding(0, 0, 0, dp(16));
         scroll.addView(body, new ScrollView.LayoutParams(MATCH, WRAP));
         root.addView(scroll, new LinearLayout.LayoutParams(MATCH, 0, 1));
 
         body.addView(appHeader(config), spacing(0, 16));
-        LinearLayout report = actionRow(R.string.about_report_issue_label,
-                getString(R.string.about_report_issue_summary), rtl, false, v -> showReportDialog());
-        report.setId(R.id.about_report_issue);
-        body.addView(report, spacing(0, 20));
         body.addView(description(), spacing(0, 12));
         addLink(body, rtl, R.string.about_created_by_label, "Ashkan Rafiee", "https://ashkanrafiee.com/");
         addLink(body, rtl, R.string.about_license_label, "GNU General Public License v3.0", SOURCE + "/blob/main/LICENSE");
@@ -97,6 +94,10 @@ public class AboutActivity extends Activity {
         addLink(body, rtl, R.string.about_suggestions_label, "github.com/AshkanRafiee/Libre-SMS-Backup/issues", ISSUES);
         addLink(body, rtl, R.string.about_contact_label, CONTACT_EMAIL, CONTACT);
         addLink(body, rtl, R.string.about_donate_label, "libresmsbackup.ashkanrafiee.com/#donate", DONATION);
+        LinearLayout report = actionRow(R.string.about_report_issue_label,
+                getString(R.string.about_report_issue_summary), rtl, false, v -> showReportDialog());
+        report.setId(R.id.about_report_issue);
+        body.addView(report, spacing(0, 8));
 
         TextView footer = text(getString(R.string.about_footer, displayVersion()), 12, R.color.subtitle);
         footer.setGravity(Gravity.CENTER);
