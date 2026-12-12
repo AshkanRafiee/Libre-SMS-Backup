@@ -29,7 +29,6 @@ import android.view.WindowInsets;
 import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.EditText;
-import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.NumberPicker;
@@ -199,7 +198,7 @@ public class MainActivity extends Activity {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         applyLocaleDirection(root);
-        root.setPadding(dp(20), dp(14), dp(20), dp(14));
+        root.setPadding(dp(16), dp(8), dp(16), dp(8));
         root.setBackgroundColor(color(R.color.bg));
         root.setOnApplyWindowInsetsListener((view, insets) -> {
             int left, top, right, bottom;
@@ -212,53 +211,49 @@ public class MainActivity extends Activity {
                 left = insets.getSystemWindowInsetLeft(); right = insets.getSystemWindowInsetRight();
                 top = insets.getSystemWindowInsetTop(); bottom = insets.getSystemWindowInsetBottom();
             }
-            view.setPadding(left + dp(20), top + dp(14), right + dp(20), bottom + dp(14));
+            view.setPadding(left + dp(16), top + dp(8), right + dp(16), bottom + dp(8));
             return insets;
         });
         setContentView(root);
 
         ScrollView scroll = new ScrollView(this);
+        scroll.setId(R.id.dashboard_scroll);
         scroll.setFillViewport(true);
         scroll.setVerticalScrollBarEnabled(false);
         LinearLayout body = new LinearLayout(this);
         body.setOrientation(LinearLayout.VERTICAL);
-        scroll.addView(body, new ScrollView.LayoutParams(-1, -1));
+        scroll.addView(body, new ScrollView.LayoutParams(-1, -2));
         root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
 
         LinearLayout header = new LinearLayout(this);
         header.setGravity(Gravity.CENTER_VERTICAL);
         AppMarkView mark = new AppMarkView(this);
-        header.addView(mark, new LinearLayout.LayoutParams(dp(54), dp(54)));
+        header.addView(mark, new LinearLayout.LayoutParams(dp(44), dp(44)));
         LinearLayout name = new LinearLayout(this); name.setOrientation(LinearLayout.VERTICAL);
         name.addView(text(getString(R.string.app_name), 22, color(R.color.text_primary)));
         name.addView(text(getString(R.string.tagline_offline_encrypted), 12, color(R.color.muted)));
-        LinearLayout.LayoutParams nameParams = new LinearLayout.LayoutParams(-2, -2);
+        LinearLayout.LayoutParams nameParams = new LinearLayout.LayoutParams(0, -2, 1);
         nameParams.setMarginStart(dp(10)); header.addView(name, nameParams);
-        body.addView(header, margins(0, 0, 0, 14));
+        body.addView(header, margins(0, 0, 0, 12));
 
         LinearLayout hero = new LinearLayout(this); hero.setOrientation(LinearLayout.VERTICAL);
-        hero.setPadding(dp(16), dp(16), dp(16), dp(14));
+        hero.setPadding(dp(14), dp(12), dp(14), dp(12));
         hero.setBackground(gradient(new int[]{color(R.color.hero_grad_start), color(R.color.hero_grad_end)}, 22));
-        FrameLayout heroTop = new FrameLayout(this);
-        LinearLayout words = new LinearLayout(this); words.setOrientation(LinearLayout.VERTICAL);
-        words.addView(text(getString(R.string.hero_label), 10, color(R.color.link)));
+        hero.addView(text(getString(R.string.hero_label), 11, color(R.color.link)));
         status = text(getString(R.string.status_ready), 18, color(R.color.text_primary));
-        status.setPadding(0, dp(5), 0, dp(2)); status.setMaxLines(1);
-        status.setEllipsize(TextUtils.TruncateAt.END); words.addView(status);
+        hero.addView(status, margins(0, 2, 0, 0));
         statusDetail = text("", 12, color(R.color.subtitle));
         statusDetail.setPadding(0, dp(1), 0, dp(2)); statusDetail.setVisibility(View.GONE);
-        words.addView(statusDetail);
+        hero.addView(statusDetail);
         progress = new ProgressBar(this); progress.setIndeterminate(true); progress.setVisibility(View.GONE);
-        words.addView(progress, new LinearLayout.LayoutParams(dp(20), dp(20)));
-        words.addView(text(getString(R.string.hero_tagline), 12, color(R.color.subtitle)));
-        heroTop.addView(words, new FrameLayout.LayoutParams(-1, -2));
-        hero.addView(heroTop);
+        hero.addView(progress, new LinearLayout.LayoutParams(dp(20), dp(20)));
+        hero.addView(text(getString(R.string.hero_tagline), 12, color(R.color.subtitle)));
         backupButton = button(getString(R.string.backup_now), true);
         backupButton.setOnClickListener(v -> beginBackup());
-        LinearLayout.LayoutParams backupParams = new LinearLayout.LayoutParams(-1, dp(48));
-        backupParams.setMargins(0, dp(14), 0, 0);
-        hero.addView(backupButton, backupParams);
-        body.addView(hero, margins(0, 0, 0, 16));
+        backupButton.setMinimumHeight(dp(48));
+        backupButton.setPadding(dp(12), dp(6), dp(12), dp(6));
+        hero.addView(backupButton, margins(0, 8, 0, 0));
+        body.addView(hero, margins(0, 0, 0, 14));
 
         batteryBanner = text("", 12, color(R.color.amber));
         batteryBanner.setBackground(rounded(color(R.color.panel), 15));
@@ -267,34 +262,79 @@ public class MainActivity extends Activity {
         batteryBanner.setVisibility(View.GONE);
         body.addView(batteryBanner, margins(0, 0, 0, 8));
 
-        body.addView(text(getString(R.string.section_settings), 10, color(R.color.muted)), margins(0, 0, 0, 8));
+        body.addView(text(getString(R.string.section_settings), 11, color(R.color.subtitle)), margins(2, 0, 0, 6));
         folderValue = text(ScheduleManager.folderLabel(this), 13, color(R.color.link));
         body.addView(setting(getString(R.string.folder_title), getString(R.string.folder_subtitle), folderValue,
                 v -> chooseBackupFolder(false, false)), margins(0, 0, 0, 8));
         scheduleValue = text(ScheduleManager.label(this), 13, color(R.color.link));
-        body.addView(setting(getString(R.string.schedule_title), getString(R.string.schedule_subtitle), scheduleValue,
-                v -> configureSchedule()), margins(0, 0, 0, 8));
         retentionValue = text(retentionLabel(this), 13, color(R.color.link));
-        body.addView(setting(getString(R.string.retention_title), getString(R.string.retention_subtitle), retentionValue,
-                v -> retentionDialog()), margins(0, 0, 0, 8));
+        addTimingSettings(body);
         encryptionSwitch = new Switch(this);
         encryptionSwitch.setChecked(BackupOptions.encrypted(this));
         encryptionSwitch.setOnCheckedChangeListener((button, checked) -> encryptionChanged(checked));
-        body.addView(settingToggle(getString(R.string.encryption_title), getString(R.string.encryption_subtitle), encryptionSwitch), margins(0, 0, 0, 14));
+        body.addView(settingToggle(getString(R.string.encryption_title),
+                getString(R.string.encryption_subtitle), encryptionSwitch), margins(0, 0, 0, 8));
         scopeValue = text(scopeLabel(), 13, color(R.color.link));
         body.addView(setting(getString(R.string.scope_title), getString(R.string.scope_subtitle), scopeValue,
                 v -> chooseScope()), margins(0, 0, 0, 14));
 
-        body.addView(text(getString(R.string.section_restore), 10, color(R.color.muted)), margins(0, 8, 0, 8));
-        body.addView(text(getString(R.string.restore_note), 11, color(R.color.amber)), margins(0, 0, 0, 8));
+        body.addView(text(getString(R.string.section_restore), 11, color(R.color.subtitle)), margins(2, 0, 0, 6));
+        LinearLayout restoreCard = new LinearLayout(this);
+        restoreCard.setOrientation(LinearLayout.VERTICAL);
+        restoreCard.setPadding(dp(12), dp(10), dp(12), dp(10));
+        restoreCard.setBackground(rounded(color(R.color.panel), 16));
+        restoreCard.addView(text(getString(R.string.restore_note), 12, color(R.color.amber)));
         restoreButton = button(getString(R.string.restore_button), false);
         restoreButton.setText(getString(R.string.restore_button) + (isRtl() ? "  ‹" : "  ›"));
         restoreButton.setTextSize(16);
+        restoreButton.setMinimumHeight(dp(48));
+        restoreButton.setPadding(dp(12), dp(6), dp(12), dp(6));
         restoreButton.setOnClickListener(v -> beginRestore());
-        body.addView(restoreButton, new LinearLayout.LayoutParams(-1, dp(68)));
+        restoreCard.addView(restoreButton, margins(0, 8, 0, 0));
+        body.addView(restoreCard, margins(0, 0, 0, 6));
 
-        root.addView(buildActionDock(), margins(0, 10, 0, 0));
+        root.addView(buildActionDock(), margins(0, 6, 0, 0));
         refreshStatus(); refreshBatteryBanner();
+    }
+
+    private void addTimingSettings(LinearLayout body) {
+        View schedule = settingTile(R.string.schedule_title, R.string.schedule_subtitle, scheduleValue,
+                v -> configureSchedule());
+        View retention = settingTile(R.string.retention_title, R.string.retention_subtitle, retentionValue,
+                v -> retentionDialog());
+        android.content.res.Configuration config = getResources().getConfiguration();
+        if (config.screenWidthDp < 360 || config.fontScale > 1.15f) {
+            body.addView(schedule, margins(0, 0, 0, 8));
+            body.addView(retention, margins(0, 0, 0, 8));
+            return;
+        }
+        LinearLayout timing = new LinearLayout(this);
+        timing.setBaselineAligned(false);
+        LinearLayout.LayoutParams first = new LinearLayout.LayoutParams(0, -1, 1);
+        first.setMarginEnd(dp(8));
+        timing.addView(schedule, first);
+        timing.addView(retention, new LinearLayout.LayoutParams(0, -1, 1));
+        body.addView(timing, margins(0, 0, 0, 8));
+    }
+
+    private LinearLayout settingTile(int title, int subtitle, TextView value, View.OnClickListener click) {
+        LinearLayout tile = new LinearLayout(this);
+        tile.setOrientation(LinearLayout.VERTICAL);
+        tile.setPadding(dp(12), dp(8), dp(12), dp(8));
+        tile.setBackground(rounded(color(R.color.panel), 16));
+        LinearLayout heading = new LinearLayout(this);
+        heading.setGravity(Gravity.CENTER_VERTICAL);
+        heading.addView(text(getString(title), 15, color(R.color.text_primary)),
+                new LinearLayout.LayoutParams(0, -2, 1));
+        heading.addView(settingChevron(), new LinearLayout.LayoutParams(dp(16), -2));
+        tile.addView(heading);
+        tile.addView(text(getString(subtitle), 12, color(R.color.muted)));
+        LinearLayout.LayoutParams valueParams = new LinearLayout.LayoutParams(-1, 0, 1);
+        valueParams.topMargin = dp(4);
+        value.setGravity(Gravity.BOTTOM | Gravity.START);
+        tile.addView(value, valueParams);
+        makeSettingClickable(tile, click);
+        return tile;
     }
 
     private LinearLayout buildActionDock() {
@@ -1199,22 +1239,51 @@ public class MainActivity extends Activity {
     }
 
     private LinearLayout setting(String title, String subtitle, TextView value, View.OnClickListener click) {
-        LinearLayout box = new LinearLayout(this); box.setGravity(Gravity.CENTER_VERTICAL); box.setPadding(dp(isRtl() ? 10 : 14), dp(12), dp(isRtl() ? 14 : 10), dp(12)); box.setBackground(rounded(color(R.color.panel), 15));
-        LinearLayout words = new LinearLayout(this); words.setOrientation(LinearLayout.VERTICAL);
-        words.addView(text(title, 15, color(R.color.text_primary))); words.addView(text(subtitle, 11, color(R.color.muted)));
-        LinearLayout.LayoutParams wordsParams = new LinearLayout.LayoutParams(0, -2, 1); wordsParams.setMarginEnd(dp(8)); box.addView(words, wordsParams);
-        value.setGravity(Gravity.END | Gravity.CENTER_VERTICAL); value.setMaxLines(2); value.setEllipsize(TextUtils.TruncateAt.END); value.setPadding(isRtl() ? dp(8) : 0, 0, isRtl() ? 0 : dp(8), 0);
-        box.addView(value, new LinearLayout.LayoutParams(dp(120), dp(44))); TextView arrow = text(isRtl() ? "‹" : "›", 24, color(R.color.muted)); arrow.setGravity(Gravity.CENTER); box.addView(arrow, new LinearLayout.LayoutParams(dp(28), dp(44))); box.setOnClickListener(click);
+        LinearLayout box = settingRow(title, subtitle);
+        value.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+        value.setMaxLines(2);
+        value.setEllipsize(TextUtils.TruncateAt.END);
+        box.addView(value, new LinearLayout.LayoutParams(0, -2, 1));
+        box.addView(settingChevron(), new LinearLayout.LayoutParams(dp(20), -2));
+        makeSettingClickable(box, click);
         return box;
     }
 
+    private TextView settingChevron() {
+        TextView arrow = text(isRtl() ? "‹" : "›", 22, color(R.color.muted));
+        arrow.setGravity(Gravity.CENTER);
+        arrow.setTextDirection(View.TEXT_DIRECTION_LTR);
+        arrow.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        return arrow;
+    }
+
+    private void makeSettingClickable(LinearLayout card, View.OnClickListener click) {
+        int ripple = (color(R.color.link) & 0x00ffffff) | 0x26000000;
+        card.setForeground(new RippleDrawable(ColorStateList.valueOf(ripple), null, rounded(Color.WHITE, 16)));
+        card.setOnClickListener(click);
+        card.setFocusable(true);
+    }
+
     private LinearLayout settingToggle(String title, String subtitle, Switch toggle) {
-        LinearLayout box = new LinearLayout(this); box.setGravity(Gravity.CENTER_VERTICAL);
-        box.setPadding(dp(isRtl() ? 10 : 14), dp(12), dp(isRtl() ? 14 : 10), dp(12)); box.setBackground(rounded(color(R.color.panel), 15));
-        LinearLayout words = new LinearLayout(this); words.setOrientation(LinearLayout.VERTICAL);
-        words.addView(text(title, 15, color(R.color.text_primary))); words.addView(text(subtitle, 11, color(R.color.muted)));
-        LinearLayout.LayoutParams wordsParams = new LinearLayout.LayoutParams(0, -2, 1); wordsParams.setMarginEnd(dp(8)); box.addView(words, wordsParams);
-        box.addView(toggle, new LinearLayout.LayoutParams(dp(58), dp(44)));
+        LinearLayout box = settingRow(title, subtitle);
+        toggle.setContentDescription(title);
+        box.addView(toggle, new LinearLayout.LayoutParams(dp(56), dp(48)));
+        return box;
+    }
+
+    private LinearLayout settingRow(String title, String subtitle) {
+        LinearLayout box = new LinearLayout(this);
+        box.setGravity(Gravity.CENTER_VERTICAL);
+        box.setMinimumHeight(dp(48));
+        box.setPaddingRelative(dp(12), dp(4), dp(8), dp(4));
+        box.setBackground(rounded(color(R.color.panel), 16));
+        LinearLayout words = new LinearLayout(this);
+        words.setOrientation(LinearLayout.VERTICAL);
+        words.addView(text(title, 15, color(R.color.text_primary)));
+        words.addView(text(subtitle, 12, color(R.color.muted)));
+        LinearLayout.LayoutParams label = new LinearLayout.LayoutParams(0, -2, 2);
+        label.setMarginEnd(dp(8));
+        box.addView(words, label);
         return box;
     }
 

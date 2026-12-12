@@ -15,7 +15,9 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.text.BidiFormatter;
+import android.text.Layout;
 import android.text.TextDirectionHeuristics;
+import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowInsets;
@@ -42,6 +44,7 @@ public class AboutActivity extends Activity {
     private static final String DONATION = WEBSITE + "#donate";
     private static final int MATCH = LinearLayout.LayoutParams.MATCH_PARENT;
     private static final int WRAP = LinearLayout.LayoutParams.WRAP_CONTENT;
+    private static final int CARD_GAP = 8;
 
     private AlertDialog activeDialog;
 
@@ -72,36 +75,48 @@ public class AboutActivity extends Activity {
         setContentView(host);
 
         LinearLayout root = column();
-        root.setPadding(dp(20), dp(14), dp(20), 0);
+        root.setPadding(dp(16), dp(12), dp(16), 0);
         host.addView(root, new FrameLayout.LayoutParams(config.screenWidthDp >= 640 ? dp(600) : MATCH,
                 MATCH, Gravity.CENTER_HORIZONTAL));
-        root.addView(toolbar(rtl), spacing(0, 16));
+        root.addView(toolbar(rtl), spacing(0, 10));
 
         ScrollView scroll = new ScrollView(this);
         scroll.setId(R.id.about_scroll);
         scroll.setVerticalScrollBarEnabled(false);
         LinearLayout body = column();
-        body.setPadding(0, 0, 0, dp(16));
+        body.setPadding(0, 0, 0, dp(10));
         scroll.addView(body, new ScrollView.LayoutParams(MATCH, WRAP));
         root.addView(scroll, new LinearLayout.LayoutParams(MATCH, 0, 1));
 
-        body.addView(appHeader(config), spacing(0, 16));
+        body.addView(appHeader(config), spacing(0, 10));
         body.addView(description(), spacing(0, 12));
-        addLink(body, rtl, R.string.about_created_by_label, "Ashkan Rafiee", "https://ashkanrafiee.com/");
-        addLink(body, rtl, R.string.about_license_label, "GNU General Public License v3.0", SOURCE + "/blob/main/LICENSE");
-        addLink(body, rtl, R.string.about_source_label, "github.com/AshkanRafiee/Libre-SMS-Backup", SOURCE);
-        addLink(body, rtl, R.string.about_website_label, "libresmsbackup.ashkanrafiee.com", WEBSITE);
-        addLink(body, rtl, R.string.about_suggestions_label, "github.com/AshkanRafiee/Libre-SMS-Backup/issues", ISSUES);
-        addLink(body, rtl, R.string.about_contact_label, CONTACT_EMAIL, CONTACT);
-        addLink(body, rtl, R.string.about_donate_label, "libresmsbackup.ashkanrafiee.com/#donate", DONATION);
-        LinearLayout report = actionRow(R.string.about_report_issue_label,
-                getString(R.string.about_report_issue_summary), rtl, false, v -> showReportDialog());
+        View createdBy = linkRow(R.string.about_created_by_label, "Ashkan Rafiee",
+                "https://ashkanrafiee.com/", rtl);
+        View license = linkRow(R.string.about_license_label, "GNU General Public License v3.0",
+                SOURCE + "/blob/main/LICENSE", rtl);
+        if (config.screenWidthDp >= 380 && config.fontScale <= 1.15f) {
+            body.addView(projectInfo(createdBy, license), spacing(0, CARD_GAP));
+        } else {
+            body.addView(createdBy, spacing(0, CARD_GAP));
+            body.addView(license, spacing(0, CARD_GAP));
+        }
+        body.addView(linkRow(R.string.about_source_label, "github.com/AshkanRafiee/Libre-SMS-Backup",
+                SOURCE, rtl), spacing(0, CARD_GAP));
+        body.addView(linkRow(R.string.about_website_label, "libresmsbackup.ashkanrafiee.com",
+                WEBSITE, rtl), spacing(0, CARD_GAP));
+        body.addView(linkRow(R.string.about_suggestions_label, "github.com/AshkanRafiee/Libre-SMS-Backup/issues",
+                ISSUES, rtl), spacing(0, CARD_GAP));
+        body.addView(linkRow(R.string.about_contact_label, CONTACT_EMAIL, CONTACT, rtl), spacing(0, CARD_GAP));
+        body.addView(linkRow(R.string.about_donate_label, "libresmsbackup.ashkanrafiee.com/#donate",
+                DONATION, rtl), spacing(0, 0));
+        View report = actionRow(R.string.about_report_issue_label, getString(R.string.about_report_issue_summary),
+                rtl, true, v -> showReportDialog());
         report.setId(R.id.about_report_issue);
-        body.addView(report, spacing(0, 8));
+        body.addView(report, spacing(12, 0));
 
-        TextView footer = text(getString(R.string.about_footer, displayVersion()), 12, R.color.subtitle);
+        TextView footer = text(getString(R.string.about_footer, displayVersion()), 13, R.color.subtitle);
         footer.setGravity(Gravity.CENTER);
-        body.addView(footer, spacing(8, 0));
+        body.addView(footer, spacing(10, 0));
     }
 
     private View toolbar(boolean rtl) {
@@ -113,12 +128,12 @@ public class AboutActivity extends Activity {
             }
         };
         back.setText(rtl ? "›" : "‹");
-        back.setTextSize(30);
+        back.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 30);
         back.setTextColor(color(R.color.text_primary));
         back.setGravity(Gravity.CENTER);
         back.setTextDirection(View.TEXT_DIRECTION_LTR);
         back.setContentDescription(getString(R.string.about_back));
-        back.setBackground(cardBackground(R.color.button_surface, 24));
+        back.setBackground(cardBackground(cardShape(R.color.button_surface, 24)));
         back.setOnClickListener(v -> finish());
         back.setFocusable(true);
         bar.addView(back, new LinearLayout.LayoutParams(dp(48), dp(48)));
@@ -131,74 +146,106 @@ public class AboutActivity extends Activity {
     }
 
     private View appHeader(Configuration config) {
-        boolean stacked = config.screenWidthDp < 360 || config.fontScale >= 1.5f;
+        boolean stacked = config.screenWidthDp < 360 || config.fontScale >= 1.3f;
         String name = getString(R.string.app_name);
         String tagline = getString(R.string.tagline_offline_encrypted);
         String hint = getString(R.string.about_whats_new_hint);
-        LinearLayout hero = actionCard(name + "\n" + tagline + "\n" + hint,
-                R.color.hero_grad_end, 24, v -> showReleaseNotes());
+        GradientDrawable surface = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                new int[]{color(R.color.hero_grad_start), color(R.color.hero_grad_end)});
+        surface.setCornerRadius(dp(24));
+        LinearLayout hero = actionCard(name + "\n" + tagline + "\n" + hint, surface, v -> showReleaseNotes());
         hero.setId(R.id.about_hero);
         hero.setOrientation(stacked ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
         hero.setGravity(stacked ? Gravity.CENTER_HORIZONTAL : Gravity.CENTER_VERTICAL);
-        hero.setPadding(dp(20), dp(20), dp(20), dp(20));
+        hero.setPadding(dp(16), dp(12), dp(16), dp(12));
 
         ImageView logo = new ImageView(this);
         logo.setImageResource(R.mipmap.ic_launcher);
         logo.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        hero.addView(logo, new LinearLayout.LayoutParams(dp(68), dp(68)));
+        hero.addView(logo, new LinearLayout.LayoutParams(dp(64), dp(64)));
 
         LinearLayout labels = column();
         labels.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
         int alignment = stacked ? Gravity.CENTER_HORIZONTAL : Gravity.START;
-        TextView title = heading(name, 26);
+        TextView title = heading(name, 24);
         title.setGravity(alignment);
         labels.addView(title, spacing(0, 0));
         TextView detail = text(tagline, 14, R.color.subtitle);
         detail.setGravity(alignment);
-        labels.addView(detail, spacing(4, 0));
-        TextView whatsNew = text(hint, 14, R.color.link);
-        whatsNew.setGravity(alignment);
-        labels.addView(whatsNew, spacing(8, 0));
+        labels.addView(detail, spacing(3, 0));
+
+        TextView whatsNew = heading(hint, 14);
+        whatsNew.setTextColor(color(R.color.link));
+        whatsNew.setGravity(Gravity.CENTER);
+        whatsNew.setBackground(cardShape(R.color.panel, 18));
+        whatsNew.setPaddingRelative(dp(12), dp(5), dp(12), dp(5));
+        LinearLayout.LayoutParams pill = new LinearLayout.LayoutParams(WRAP, WRAP);
+        pill.gravity = alignment;
+        pill.topMargin = dp(6);
+        labels.addView(whatsNew, pill);
+
         LinearLayout.LayoutParams params = stacked ? spacing(12, 0)
                 : new LinearLayout.LayoutParams(0, WRAP, 1);
-        if (!stacked) params.setMarginStart(dp(16));
+        if (!stacked) params.setMarginStart(dp(14));
         hero.addView(labels, params);
         return hero;
     }
 
     private View description() {
         LinearLayout section = column();
-        section.setPaddingRelative(dp(16), 0, dp(16), 0);
-        TextView heading = heading(getString(R.string.about_section_heading), 15);
+        section.setBackground(cardShape(R.color.panel, 18));
+        section.setPaddingRelative(dp(14), dp(10), dp(14), dp(10));
+        TextView heading = heading(getString(R.string.about_section_heading), 14);
+        heading.setLetterSpacing(0.04f);
         if (Build.VERSION.SDK_INT >= 28) heading.setAccessibilityHeading(true);
-        section.addView(heading, spacing(0, 6));
+        section.addView(heading, spacing(0, 4));
         TextView body = text(getString(R.string.about_section_body), 14, R.color.subtitle);
-        body.setLineSpacing(dp(2), 1f);
         section.addView(body, spacing(0, 0));
         return section;
     }
 
-    private void addLink(LinearLayout body, boolean rtl, int title, String value, String url) {
-        body.addView(actionRow(title, value, rtl, true, v -> open(url)), spacing(0, 8));
+    private View projectInfo(View createdBy, View license) {
+        LinearLayout pair = new LinearLayout(this);
+        pair.setBaselineAligned(false);
+        LinearLayout.LayoutParams first = new LinearLayout.LayoutParams(0, MATCH, 1);
+        first.setMarginEnd(dp(CARD_GAP));
+        pair.addView(createdBy, first);
+        pair.addView(license, new LinearLayout.LayoutParams(0, MATCH, 1));
+        return pair;
     }
 
-    private LinearLayout actionRow(int titleResource, String value, boolean rtl, boolean isLink,
-            View.OnClickListener click) {
+    private View linkRow(int title, String value, String url, boolean rtl) {
+        return actionRow(title, value, rtl, false, v -> open(url));
+    }
+
+    private View actionRow(int titleResource, String value, boolean rtl, boolean report, View.OnClickListener click) {
         String title = getString(titleResource);
-        LinearLayout row = actionCard(title + "\n" + value, R.color.panel, 16, click);
+        int fill = report ? R.color.accent : R.color.panel;
+        LinearLayout row = actionCard(title + "\n" + value, cardShape(fill, 18), click);
         row.setMinimumHeight(dp(48));
-        row.setPaddingRelative(dp(16), dp(12), dp(16), dp(12));
+        int verticalPadding = dp(report ? 9 : 6);
+        row.setPaddingRelative(dp(14), verticalPadding, dp(14), verticalPadding);
         row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setBaselineAligned(false);
 
         LinearLayout labels = column();
         labels.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
-        labels.addView(heading(title, 15), spacing(0, 0));
-        TextView detail = text(value, 14, isLink ? R.color.link : R.color.muted);
-        if (isLink) detail.setTextDirection(View.TEXT_DIRECTION_LTR);
-        labels.addView(detail, spacing(4, 0));
+        TextView label = heading(title, report ? 16 : 15);
+        if (report) label.setTextColor(color(R.color.accent_ink));
+        labels.addView(label, spacing(0, 0));
+        TextView detail = text(value, 14, report ? R.color.accent_ink : R.color.link);
+        if (!report) {
+            detail.setTextDirection(View.TEXT_DIRECTION_LTR);
+            detail.setBreakStrategy(Layout.BREAK_STRATEGY_SIMPLE);
+            detail.setHyphenationFrequency(Layout.HYPHENATION_FREQUENCY_NONE);
+        }
+        labels.addView(detail, spacing(2, 0));
         row.addView(labels, new LinearLayout.LayoutParams(0, WRAP, 1));
 
-        TextView chevron = text(rtl ? "‹" : "›", 24, R.color.link);
+        TextView chevron = new TextView(this);
+        chevron.setText(rtl ? "‹" : "›");
+        chevron.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 24);
+        chevron.setTextColor(color(report ? R.color.accent_ink : R.color.link));
         chevron.setTextDirection(View.TEXT_DIRECTION_LTR);
         chevron.setPaddingRelative(dp(12), 0, 0, 0);
         chevron.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
@@ -206,25 +253,29 @@ public class AboutActivity extends Activity {
         return row;
     }
 
-    private LinearLayout actionCard(String label, int fill, int radius, View.OnClickListener click) {
+    private LinearLayout actionCard(String label, GradientDrawable surface, View.OnClickListener click) {
         LinearLayout card = new LinearLayout(this) {
             @Override public CharSequence getAccessibilityClassName() {
                 return Button.class.getName();
             }
         };
-        card.setBackground(cardBackground(fill, radius));
+        card.setBackground(cardBackground(surface));
         card.setContentDescription(label);
         card.setOnClickListener(click);
         card.setFocusable(true);
         return card;
     }
 
-    private RippleDrawable cardBackground(int fill, int radius) {
+    private RippleDrawable cardBackground(GradientDrawable surface) {
+        int ripple = (color(R.color.link) & 0x00ffffff) | 0x26000000;
+        return new RippleDrawable(ColorStateList.valueOf(ripple), surface, null);
+    }
+
+    private GradientDrawable cardShape(int fill, int radius) {
         GradientDrawable shape = new GradientDrawable();
         shape.setColor(color(fill));
         shape.setCornerRadius(dp(radius));
-        int ripple = (color(R.color.link) & 0x00ffffff) | 0x26000000;
-        return new RippleDrawable(ColorStateList.valueOf(ripple), shape, null);
+        return shape;
     }
 
     private LinearLayout column() {
