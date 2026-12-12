@@ -202,14 +202,17 @@ public class MainActivity extends Activity {
         root.setPadding(dp(20), dp(14), dp(20), dp(14));
         root.setBackgroundColor(color(R.color.bg));
         root.setOnApplyWindowInsetsListener((view, insets) -> {
-            int top; int bottom;
+            int left, top, right, bottom;
             if (android.os.Build.VERSION.SDK_INT >= 30) {
-                android.graphics.Insets bars = insets.getInsets(WindowInsets.Type.systemBars());
+                android.graphics.Insets bars = insets.getInsets(
+                        WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+                left = bars.left; right = bars.right;
                 top = bars.top; bottom = bars.bottom;
             } else {
+                left = insets.getSystemWindowInsetLeft(); right = insets.getSystemWindowInsetRight();
                 top = insets.getSystemWindowInsetTop(); bottom = insets.getSystemWindowInsetBottom();
             }
-            view.setPadding(dp(20), top + dp(14), dp(20), bottom + dp(14));
+            view.setPadding(left + dp(20), top + dp(14), right + dp(20), bottom + dp(14));
             return insets;
         });
         setContentView(root);

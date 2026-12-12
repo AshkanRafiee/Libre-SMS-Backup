@@ -37,6 +37,7 @@ public class DashboardDockTest extends TestCase {
         }
         activity = (MainActivity) instrumentation.startActivitySync(
                 new Intent(context, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        instrumentation.waitForIdleSync();
     }
 
     @Override protected void tearDown() {
@@ -89,9 +90,9 @@ public class DashboardDockTest extends TestCase {
         assertTrue(label + " should be visible", button.isShown());
         assertEquals(label, button.getText().toString());
         assertNotNull(label + " should have a compound drawable above the text", button.getCompoundDrawables()[1]);
-        int minHeight = Math.round(48 * button.getResources().getDisplayMetrics().density);
-        assertTrue(label + " should have a minimum height of at least 48dp",
-                Math.max(button.getMinHeight(), button.getMinimumHeight()) >= minHeight);
+        int minTouchSize = Math.round(48 * button.getResources().getDisplayMetrics().density);
+        assertTrue(label + " should have a touch target of at least 48dp in both directions",
+                button.getHeight() >= minTouchSize && button.getWidth() >= minTouchSize);
     }
 
     private void awaitDisplayMenu(UiAutomation automation) {
@@ -126,6 +127,7 @@ public class DashboardDockTest extends TestCase {
         onMain(() -> {
             View view = activity.findViewById(viewId);
             assertNotNull(view);
+            assertTrue("Dock action should be clickable and enabled", view.isClickable() && view.isEnabled());
             assertTrue("Dock action should handle clicks", view.performClick());
         });
     }
