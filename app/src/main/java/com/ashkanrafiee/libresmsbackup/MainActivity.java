@@ -9,7 +9,10 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.content.res.ColorStateList;
+import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Build;
@@ -33,7 +36,6 @@ import android.widget.NumberPicker;
 import android.widget.RadioButton;
 import android.widget.RadioGroup;
 import android.widget.ScrollView;
-import android.widget.Space;
 import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -288,16 +290,37 @@ public class MainActivity extends Activity {
         restoreButton.setOnClickListener(v -> beginRestore());
         body.addView(restoreButton, new LinearLayout.LayoutParams(-1, dp(68)));
 
-        LinearLayout footer = new LinearLayout(this); footer.setGravity(Gravity.CENTER);
-        TextView about = text(getString(R.string.footer_about), 11, color(R.color.link));
-        about.setOnClickListener(v -> startActivity(new Intent(this, AboutActivity.class)));
-        TextView separator = text("  ·  ", 11, color(R.color.text_tertiary));
-        TextView display = text(getString(R.string.footer_display), 11, color(R.color.link));
-        display.setOnClickListener(v -> showDisplayMenu());
-        footer.addView(about); footer.addView(separator); footer.addView(display);
-        body.addView(footer, margins(0, 14, 0, 0));
-        Space space = new Space(this); body.addView(space, new LinearLayout.LayoutParams(1, 0, 1));
+        root.addView(buildActionDock(), margins(0, 10, 0, 0));
         refreshStatus(); refreshBatteryBanner();
+    }
+
+    private LinearLayout buildActionDock() {
+        LinearLayout dock = new LinearLayout(this);
+        dock.setId(R.id.dashboard_action_dock);
+        dock.setGravity(Gravity.CENTER);
+        dock.setPadding(dp(4), dp(4), dp(4), dp(4));
+        dock.setBackground(rounded(color(R.color.button_surface), 32));
+        addDockAction(dock, R.id.dashboard_display, R.string.footer_display, R.drawable.ic_dock_display,
+                v -> showDisplayMenu());
+        addDockAction(dock, R.id.dashboard_about, R.string.footer_about, R.drawable.ic_dock_about,
+                v -> startActivity(new Intent(this, AboutActivity.class)));
+        return dock;
+    }
+
+    private void addDockAction(LinearLayout dock, int id, int label, int icon, View.OnClickListener click) {
+        Button action = button(getString(label), false);
+        action.setId(id);
+        action.setGravity(Gravity.CENTER);
+        action.setMinimumHeight(dp(56));
+        action.setPadding(dp(8), dp(6), dp(8), dp(6));
+        action.setCompoundDrawablesRelativeWithIntrinsicBounds(0, icon, 0, 0);
+        action.setCompoundDrawablePadding(dp(4));
+        int accent = color(R.color.link);
+        action.setCompoundDrawableTintList(ColorStateList.valueOf(accent));
+        int ripple = (accent & 0x00ffffff) | 0x26000000;
+        action.setBackground(new RippleDrawable(ColorStateList.valueOf(ripple), null, rounded(Color.WHITE, 28)));
+        action.setOnClickListener(click);
+        dock.addView(action, new LinearLayout.LayoutParams(0, -2, 1));
     }
 
     private TextView text(String value, float size, int textColor) {
