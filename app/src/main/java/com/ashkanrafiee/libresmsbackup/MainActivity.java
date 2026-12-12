@@ -29,6 +29,7 @@ import android.view.WindowInsets;
 import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.EditText;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.NumberPicker;
@@ -229,8 +230,10 @@ public class MainActivity extends Activity {
 
         LinearLayout header = new LinearLayout(this);
         header.setGravity(Gravity.CENTER_VERTICAL);
-        AppMarkView mark = new AppMarkView(this);
-        header.addView(mark, new LinearLayout.LayoutParams(dp(44), dp(44)));
+        ImageView logo = new ImageView(this);
+        logo.setImageResource(R.mipmap.ic_launcher);
+        logo.setContentDescription(getString(R.string.app_mark_description));
+        header.addView(logo, new LinearLayout.LayoutParams(dp(44), dp(44)));
         LinearLayout name = new LinearLayout(this); name.setOrientation(LinearLayout.VERTICAL);
         name.addView(text(getString(R.string.app_name), 22, color(R.color.text_primary)));
         name.addView(text(getString(R.string.tagline_offline_encrypted), 12, color(R.color.muted)));
