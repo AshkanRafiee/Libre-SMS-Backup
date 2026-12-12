@@ -11,6 +11,7 @@ import android.graphics.Insets;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
+import android.graphics.text.LineBreaker;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -239,7 +240,7 @@ public class AboutActivity extends Activity {
         TextView detail = text(value, 14, report ? R.color.accent_ink : R.color.link);
         if (!report) {
             detail.setTextDirection(View.TEXT_DIRECTION_LTR);
-            detail.setBreakStrategy(Layout.BREAK_STRATEGY_SIMPLE);
+            detail.setBreakStrategy(LineBreaker.BREAK_STRATEGY_SIMPLE);
             detail.setHyphenationFrequency(Layout.HYPHENATION_FREQUENCY_NONE);
         }
         labels.addView(detail, spacing(2, 0));
