@@ -7,6 +7,8 @@ import android.app.UiAutomation;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.content.res.Configuration;
+import android.graphics.drawable.Drawable;
 import android.os.Build;
 import android.os.SystemClock;
 import android.text.TextUtils;
@@ -53,8 +55,35 @@ public class DashboardDockTest extends TestCase {
             for (ViewParent parent = dock.getParent(); parent != null; parent = parent.getParent()) {
                 assertFalse("Dashboard action dock must be outside the ScrollView", parent instanceof ScrollView);
             }
-            assertDockButton(dock, R.id.dashboard_display, R.string.footer_display);
-            assertDockButton(dock, R.id.dashboard_about, R.string.footer_about);
+            Button display = assertDockButton(dock, R.id.dashboard_display, R.string.footer_display);
+            Button about = assertDockButton(dock, R.id.dashboard_about, R.string.footer_about);
+            // An odd number of available pixels can split unevenly by one pixel.
+            assertTrue("Dock buttons should share the width equally",
+                    Math.abs(display.getMeasuredWidth() - about.getMeasuredWidth()) <= 1);
+        });
+    }
+
+    public void testDockAndMainActionButtonHeights() throws Exception {
+        onMain(() -> {
+            View backup = activity.findViewById(R.id.dashboard_backup);
+            assertNotNull("Backup action should be present", backup);
+            int backupHeight = backup.getMeasuredHeight();
+            int minHeight = Math.round(52 * backup.getResources().getDisplayMetrics().density);
+            Configuration config = backup.getResources().getConfiguration();
+            boolean defaultEnglish = config.fontScale <= 1f
+                    && "en".equals(config.getLocales().get(0).getLanguage());
+            for (int id : new int[]{R.id.dashboard_backup, R.id.dashboard_restore,
+                    R.id.dashboard_display, R.id.dashboard_about}) {
+                View action = activity.findViewById(id);
+                assertNotNull("Dashboard action should be present: " + id, action);
+                String name = action.getResources().getResourceEntryName(id);
+                assertTrue(name + " should measure at least 52dp high",
+                        action.getMeasuredHeight() >= minHeight);
+                if (defaultEnglish) {
+                    assertEquals(name + " should match the Backup button height",
+                            backupHeight, action.getMeasuredHeight());
+                }
+            }
         });
     }
 
@@ -82,17 +111,20 @@ public class DashboardDockTest extends TestCase {
         }
     }
 
-    private void assertDockButton(View dock, int viewId, int labelId) {
+    private Button assertDockButton(View dock, int viewId, int labelId) {
         String label = activity.getString(labelId);
         View view = dock.findViewById(viewId);
         assertTrue(label + " should be a native Button in the dock", view instanceof Button);
         Button button = (Button) view;
         assertTrue(label + " should be visible", button.isShown());
         assertEquals(label, button.getText().toString());
-        assertNotNull(label + " should have a compound drawable above the text", button.getCompoundDrawables()[1]);
-        int minTouchSize = Math.round(48 * button.getResources().getDisplayMetrics().density);
-        assertTrue(label + " should have a touch target of at least 48dp in both directions",
-                button.getHeight() >= minTouchSize && button.getWidth() >= minTouchSize);
+        Drawable[] drawables = button.getCompoundDrawables();
+        assertNotNull(label + " should have a compound drawable above the text", drawables[1]);
+        assertTrue(label + " should have no compound drawable beside or below the text",
+                drawables[0] == null && drawables[2] == null && drawables[3] == null);
+        int minTouchWidth = Math.round(48 * button.getResources().getDisplayMetrics().density);
+        assertTrue(label + " should have a touch target at least 48dp wide", button.getWidth() >= minTouchWidth);
+        return button;
     }
 
     private void awaitDisplayMenu(UiAutomation automation) {

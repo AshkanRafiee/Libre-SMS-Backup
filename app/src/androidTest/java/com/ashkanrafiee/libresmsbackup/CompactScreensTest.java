@@ -28,15 +28,14 @@ public class CompactScreensTest extends TestCase {
             instrumentation.getUiAutomation().grantRuntimePermission(
                     context.getPackageName(), Manifest.permission.POST_NOTIFICATIONS);
         }
-        assertPortraitAndShortLayouts(MainActivity.class, R.id.dashboard_scroll, 880);
+        assertPortraitAndShortLayouts(MainActivity.class, R.id.dashboard_scroll);
     }
 
     public void testAboutFitsPortraitAndScrollsInShortWindow() throws Exception {
-        assertPortraitAndShortLayouts(AboutActivity.class, R.id.about_scroll, 940);
+        assertPortraitAndShortLayouts(AboutActivity.class, R.id.about_scroll);
     }
 
-    private void assertPortraitAndShortLayouts(Class<? extends Activity> screen, int scrollId, int portraitHeightDp)
-            throws Exception {
+    private void assertPortraitAndShortLayouts(Class<? extends Activity> screen, int scrollId) throws Exception {
         Activity activity = instrumentation.startActivitySync(new Intent(instrumentation.getTargetContext(), screen)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         try {
@@ -49,15 +48,34 @@ public class CompactScreensTest extends TestCase {
                 assertNotNull(scroll.getChildAt(0));
                 Configuration config = root.getResources().getConfiguration();
                 if (config.fontScale <= 1f && "en".equals(config.getLocales().get(0).getLanguage())) {
-                    assertViewport(root, scroll, 400, portraitHeightDp, false);
+                    assertViewport(root, scroll, 400, 880, false);
+                    if (scrollId == R.id.dashboard_scroll) {
+                        assertViewport(root, scroll, 400, 1040, false);
+                        assertDashboardContentReachesViewportBottom(scroll);
+                    }
                 }
                 assertViewport(root, scroll, 320, 400, true);
+                assertFalse("Short windows should scroll without a visible vertical scrollbar",
+                        scroll.isVerticalScrollBarEnabled());
             }, null);
             instrumentation.runOnMainSync(check);
             check.get();
         } finally {
             instrumentation.runOnMainSync(activity::finish);
         }
+    }
+
+    private static void assertDashboardContentReachesViewportBottom(ScrollView scroll) {
+        ViewGroup body = (ViewGroup) scroll.getChildAt(0);
+        View last = body.getChildAt(body.getChildCount() - 1);
+        assertNotNull("Dashboard should have a last content child", last);
+        assertNotNull("Restore should be the last dashboard card", last.findViewById(R.id.dashboard_restore));
+        ViewGroup.MarginLayoutParams margins = (ViewGroup.MarginLayoutParams) last.getLayoutParams();
+        int viewportBottom = scroll.getHeight() - scroll.getPaddingBottom();
+        int gap = viewportBottom - (body.getTop() + last.getBottom());
+        assertTrue("Last dashboard content should reach the bottom of the tall viewport (gap "
+                + gap + " px, bottom margin " + margins.bottomMargin + " px)",
+                gap >= -1 && gap <= margins.bottomMargin + 1);
     }
 
     private static void assertViewport(View root, ScrollView scroll, int widthDp, int heightDp,

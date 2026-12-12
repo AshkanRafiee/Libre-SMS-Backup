@@ -74,49 +74,52 @@ public class AboutActivity extends Activity {
         });
         setContentView(host);
 
+        boolean wide = config.screenWidthDp >= 640;
         LinearLayout root = column();
-        root.setPadding(dp(16), dp(12), dp(16), 0);
-        host.addView(root, new FrameLayout.LayoutParams(config.screenWidthDp >= 640 ? dp(600) : MATCH,
+        root.setPadding(dp(16), dp(8), dp(16), 0);
+        host.addView(root, new FrameLayout.LayoutParams(wide ? dp(600) : MATCH,
                 MATCH, Gravity.CENTER_HORIZONTAL));
-        root.addView(toolbar(rtl), spacing(0, 10));
+        root.addView(toolbar(rtl), spacing(0, 8));
 
         ScrollView scroll = new ScrollView(this);
         scroll.setId(R.id.about_scroll);
         scroll.setVerticalScrollBarEnabled(false);
+        scroll.setHorizontalScrollBarEnabled(false);
+        scroll.setFillViewport(!wide);
         LinearLayout body = column();
-        body.setPadding(0, 0, 0, dp(10));
+        body.setPadding(0, 0, 0, dp(6));
         scroll.addView(body, new ScrollView.LayoutParams(MATCH, WRAP));
         root.addView(scroll, new LinearLayout.LayoutParams(MATCH, 0, 1));
 
-        body.addView(appHeader(config), spacing(0, 10));
-        body.addView(description(), spacing(0, 12));
+        body.addView(appHeader(config), spacing(0, 8));
+        body.addView(description(), spacing(0, 10));
         View createdBy = linkRow(R.string.about_created_by_label, "Ashkan Rafiee",
                 "https://ashkanrafiee.com/", rtl);
         View license = linkRow(R.string.about_license_label, "GNU General Public License v3.0",
                 SOURCE + "/blob/main/LICENSE", rtl);
         if (config.screenWidthDp >= 380 && config.fontScale <= 1.15f) {
-            body.addView(projectInfo(createdBy, license), spacing(0, CARD_GAP));
+            body.addView(projectInfo(createdBy, license), linkSpacing(CARD_GAP));
         } else {
-            body.addView(createdBy, spacing(0, CARD_GAP));
-            body.addView(license, spacing(0, CARD_GAP));
+            body.addView(createdBy, linkSpacing(CARD_GAP));
+            body.addView(license, linkSpacing(CARD_GAP));
         }
         body.addView(linkRow(R.string.about_source_label, "github.com/AshkanRafiee/Libre-SMS-Backup",
-                SOURCE, rtl), spacing(0, CARD_GAP));
+                SOURCE, rtl), linkSpacing(CARD_GAP));
         body.addView(linkRow(R.string.about_website_label, "libresmsbackup.ashkanrafiee.com",
-                WEBSITE, rtl), spacing(0, CARD_GAP));
+                WEBSITE, rtl), linkSpacing(CARD_GAP));
         body.addView(linkRow(R.string.about_suggestions_label, "github.com/AshkanRafiee/Libre-SMS-Backup/issues",
-                ISSUES, rtl), spacing(0, CARD_GAP));
-        body.addView(linkRow(R.string.about_contact_label, CONTACT_EMAIL, CONTACT, rtl), spacing(0, CARD_GAP));
+                ISSUES, rtl), linkSpacing(CARD_GAP));
+        body.addView(linkRow(R.string.about_contact_label, CONTACT_EMAIL, CONTACT, rtl), linkSpacing(CARD_GAP));
         body.addView(linkRow(R.string.about_donate_label, "libresmsbackup.ashkanrafiee.com/#donate",
-                DONATION, rtl), spacing(0, 0));
+                DONATION, rtl), linkSpacing(0));
         View report = actionRow(R.string.about_report_issue_label, getString(R.string.about_report_issue_summary),
                 rtl, true, v -> showReportDialog());
         report.setId(R.id.about_report_issue);
-        body.addView(report, spacing(12, 0));
+        body.addView(report, spacing(10, 0));
 
         TextView footer = text(getString(R.string.about_footer, displayVersion()), 13, R.color.subtitle);
         footer.setGravity(Gravity.CENTER);
-        body.addView(footer, spacing(10, 0));
+        body.addView(footer, spacing(8, 0));
     }
 
     private View toolbar(boolean rtl) {
@@ -157,7 +160,7 @@ public class AboutActivity extends Activity {
         hero.setId(R.id.about_hero);
         hero.setOrientation(stacked ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
         hero.setGravity(stacked ? Gravity.CENTER_HORIZONTAL : Gravity.CENTER_VERTICAL);
-        hero.setPadding(dp(16), dp(12), dp(16), dp(12));
+        hero.setPadding(dp(16), dp(8), dp(16), dp(8));
 
         ImageView logo = new ImageView(this);
         logo.setImageResource(R.mipmap.ic_launcher);
@@ -172,16 +175,16 @@ public class AboutActivity extends Activity {
         labels.addView(title, spacing(0, 0));
         TextView detail = text(tagline, 14, R.color.subtitle);
         detail.setGravity(alignment);
-        labels.addView(detail, spacing(3, 0));
+        labels.addView(detail, spacing(2, 0));
 
         TextView whatsNew = heading(hint, 14);
         whatsNew.setTextColor(color(R.color.link));
         whatsNew.setGravity(Gravity.CENTER);
         whatsNew.setBackground(cardShape(R.color.panel, 18));
-        whatsNew.setPaddingRelative(dp(12), dp(5), dp(12), dp(5));
+        whatsNew.setPaddingRelative(dp(12), dp(4), dp(12), dp(4));
         LinearLayout.LayoutParams pill = new LinearLayout.LayoutParams(WRAP, WRAP);
         pill.gravity = alignment;
-        pill.topMargin = dp(6);
+        pill.topMargin = dp(4);
         labels.addView(whatsNew, pill);
 
         LinearLayout.LayoutParams params = stacked ? spacing(12, 0)
@@ -194,11 +197,11 @@ public class AboutActivity extends Activity {
     private View description() {
         LinearLayout section = column();
         section.setBackground(cardShape(R.color.panel, 18));
-        section.setPaddingRelative(dp(14), dp(10), dp(14), dp(10));
+        section.setPaddingRelative(dp(14), dp(8), dp(14), dp(8));
         TextView heading = heading(getString(R.string.about_section_heading), 14);
         heading.setLetterSpacing(0.04f);
         if (Build.VERSION.SDK_INT >= 28) heading.setAccessibilityHeading(true);
-        section.addView(heading, spacing(0, 4));
+        section.addView(heading, spacing(0, 3));
         TextView body = text(getString(R.string.about_section_body), 14, R.color.subtitle);
         section.addView(body, spacing(0, 0));
         return section;
@@ -223,7 +226,7 @@ public class AboutActivity extends Activity {
         int fill = report ? R.color.accent : R.color.panel;
         LinearLayout row = actionCard(title + "\n" + value, cardShape(fill, 18), click);
         row.setMinimumHeight(dp(48));
-        int verticalPadding = dp(report ? 9 : 6);
+        int verticalPadding = dp(report ? 7 : 6);
         row.setPaddingRelative(dp(14), verticalPadding, dp(14), verticalPadding);
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setBaselineAligned(false);
@@ -303,6 +306,13 @@ public class AboutActivity extends Activity {
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(MATCH, WRAP);
         params.topMargin = dp(top);
         params.bottomMargin = dp(bottom);
+        return params;
+    }
+
+    private LinearLayout.LayoutParams linkSpacing(int bottom) {
+        LinearLayout.LayoutParams params = spacing(0, bottom);
+        // Share spare height between links when the content fits the viewport.
+        params.weight = 1;
         return params;
     }
 

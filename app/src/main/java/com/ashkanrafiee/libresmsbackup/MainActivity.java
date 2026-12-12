@@ -62,6 +62,7 @@ public class MainActivity extends Activity {
     private static final int REQUEST_SMS_SWITCH_BACK = 17;
     private static final int REQUEST_NOTIFICATIONS = 18;
     private static final int REQUEST_RESTORE_WRITE = 19;
+    private static final int ACTION_HEIGHT_DP = 52;
     private static final int MAX_SMS_ROLE_CHECKS = 40;
     private static final long SMS_ROLE_CHECK_DELAY_MS = 250L;
     static final String RESTORE_SMS_ROLE_PREFS = "restore_sms_role";
@@ -220,6 +221,7 @@ public class MainActivity extends Activity {
         scroll.setId(R.id.dashboard_scroll);
         scroll.setFillViewport(true);
         scroll.setVerticalScrollBarEnabled(false);
+        scroll.setHorizontalScrollBarEnabled(false);
         LinearLayout body = new LinearLayout(this);
         body.setOrientation(LinearLayout.VERTICAL);
         scroll.addView(body, new ScrollView.LayoutParams(-1, -2));
@@ -237,6 +239,7 @@ public class MainActivity extends Activity {
         body.addView(header, margins(0, 0, 0, 12));
 
         LinearLayout hero = new LinearLayout(this); hero.setOrientation(LinearLayout.VERTICAL);
+        hero.setGravity(Gravity.CENTER_VERTICAL);
         hero.setPadding(dp(14), dp(12), dp(14), dp(12));
         hero.setBackground(gradient(new int[]{color(R.color.hero_grad_start), color(R.color.hero_grad_end)}, 22));
         hero.addView(text(getString(R.string.hero_label), 11, color(R.color.link)));
@@ -249,11 +252,12 @@ public class MainActivity extends Activity {
         hero.addView(progress, new LinearLayout.LayoutParams(dp(20), dp(20)));
         hero.addView(text(getString(R.string.hero_tagline), 12, color(R.color.subtitle)));
         backupButton = button(getString(R.string.backup_now), true);
+        backupButton.setId(R.id.dashboard_backup);
         backupButton.setOnClickListener(v -> beginBackup());
-        backupButton.setMinimumHeight(dp(48));
+        backupButton.setMinimumHeight(dp(ACTION_HEIGHT_DP));
         backupButton.setPadding(dp(12), dp(6), dp(12), dp(6));
         hero.addView(backupButton, margins(0, 8, 0, 0));
-        body.addView(hero, margins(0, 0, 0, 14));
+        body.addView(hero, viewportCard(14));
 
         batteryBanner = text("", 12, color(R.color.amber));
         batteryBanner.setBackground(rounded(color(R.color.panel), 15));
@@ -265,7 +269,7 @@ public class MainActivity extends Activity {
         body.addView(text(getString(R.string.section_settings), 11, color(R.color.subtitle)), margins(2, 0, 0, 6));
         folderValue = text(ScheduleManager.folderLabel(this), 13, color(R.color.link));
         body.addView(setting(getString(R.string.folder_title), getString(R.string.folder_subtitle), folderValue,
-                v -> chooseBackupFolder(false, false)), margins(0, 0, 0, 8));
+                v -> chooseBackupFolder(false, false)), viewportCard(8));
         scheduleValue = text(ScheduleManager.label(this), 13, color(R.color.link));
         retentionValue = text(retentionLabel(this), 13, color(R.color.link));
         addTimingSettings(body);
@@ -273,28 +277,37 @@ public class MainActivity extends Activity {
         encryptionSwitch.setChecked(BackupOptions.encrypted(this));
         encryptionSwitch.setOnCheckedChangeListener((button, checked) -> encryptionChanged(checked));
         body.addView(settingToggle(getString(R.string.encryption_title),
-                getString(R.string.encryption_subtitle), encryptionSwitch), margins(0, 0, 0, 8));
+                getString(R.string.encryption_subtitle), encryptionSwitch), viewportCard(8));
         scopeValue = text(scopeLabel(), 13, color(R.color.link));
         body.addView(setting(getString(R.string.scope_title), getString(R.string.scope_subtitle), scopeValue,
-                v -> chooseScope()), margins(0, 0, 0, 14));
+                v -> chooseScope()), viewportCard(14));
 
         body.addView(text(getString(R.string.section_restore), 11, color(R.color.subtitle)), margins(2, 0, 0, 6));
         LinearLayout restoreCard = new LinearLayout(this);
         restoreCard.setOrientation(LinearLayout.VERTICAL);
+        restoreCard.setGravity(Gravity.CENTER_VERTICAL);
         restoreCard.setPadding(dp(12), dp(10), dp(12), dp(10));
         restoreCard.setBackground(rounded(color(R.color.panel), 16));
         restoreCard.addView(text(getString(R.string.restore_note), 12, color(R.color.amber)));
         restoreButton = button(getString(R.string.restore_button), false);
+        restoreButton.setId(R.id.dashboard_restore);
         restoreButton.setText(getString(R.string.restore_button) + (isRtl() ? "  ‹" : "  ›"));
         restoreButton.setTextSize(16);
-        restoreButton.setMinimumHeight(dp(48));
+        restoreButton.setMinimumHeight(dp(ACTION_HEIGHT_DP));
         restoreButton.setPadding(dp(12), dp(6), dp(12), dp(6));
         restoreButton.setOnClickListener(v -> beginRestore());
         restoreCard.addView(restoreButton, margins(0, 8, 0, 0));
-        body.addView(restoreCard, margins(0, 0, 0, 6));
+        body.addView(restoreCard, viewportCard(0));
 
-        root.addView(buildActionDock(), margins(0, 6, 0, 0));
+        root.addView(buildActionDock(), margins(0, 8, 0, 0));
         refreshStatus(); refreshBatteryBanner();
+    }
+
+    private LinearLayout.LayoutParams viewportCard(int bottomMargin) {
+        // FillViewport gives these cards an equal share of any extra space, without shrinking their content.
+        LinearLayout.LayoutParams params = margins(0, 0, 0, bottomMargin);
+        params.weight = 1;
+        return params;
     }
 
     private void addTimingSettings(LinearLayout body) {
@@ -304,8 +317,8 @@ public class MainActivity extends Activity {
                 v -> retentionDialog());
         android.content.res.Configuration config = getResources().getConfiguration();
         if (config.screenWidthDp < 360 || config.fontScale > 1.15f) {
-            body.addView(schedule, margins(0, 0, 0, 8));
-            body.addView(retention, margins(0, 0, 0, 8));
+            body.addView(schedule, viewportCard(8));
+            body.addView(retention, viewportCard(8));
             return;
         }
         LinearLayout timing = new LinearLayout(this);
@@ -314,12 +327,13 @@ public class MainActivity extends Activity {
         first.setMarginEnd(dp(8));
         timing.addView(schedule, first);
         timing.addView(retention, new LinearLayout.LayoutParams(0, -1, 1));
-        body.addView(timing, margins(0, 0, 0, 8));
+        body.addView(timing, viewportCard(8));
     }
 
     private LinearLayout settingTile(int title, int subtitle, TextView value, View.OnClickListener click) {
         LinearLayout tile = new LinearLayout(this);
         tile.setOrientation(LinearLayout.VERTICAL);
+        tile.setGravity(Gravity.CENTER_VERTICAL);
         tile.setPadding(dp(12), dp(8), dp(12), dp(8));
         tile.setBackground(rounded(color(R.color.panel), 16));
         LinearLayout heading = new LinearLayout(this);
@@ -329,9 +343,9 @@ public class MainActivity extends Activity {
         heading.addView(settingChevron(), new LinearLayout.LayoutParams(dp(16), -2));
         tile.addView(heading);
         tile.addView(text(getString(subtitle), 12, color(R.color.muted)));
-        LinearLayout.LayoutParams valueParams = new LinearLayout.LayoutParams(-1, 0, 1);
+        LinearLayout.LayoutParams valueParams = new LinearLayout.LayoutParams(-1, -2);
         valueParams.topMargin = dp(4);
-        value.setGravity(Gravity.BOTTOM | Gravity.START);
+        value.setGravity(Gravity.START);
         tile.addView(value, valueParams);
         makeSettingClickable(tile, click);
         return tile;
@@ -340,9 +354,7 @@ public class MainActivity extends Activity {
     private LinearLayout buildActionDock() {
         LinearLayout dock = new LinearLayout(this);
         dock.setId(R.id.dashboard_action_dock);
-        dock.setGravity(Gravity.CENTER);
-        dock.setPadding(dp(4), dp(4), dp(4), dp(4));
-        dock.setBackground(rounded(color(R.color.button_surface), 32));
+        dock.setBaselineAligned(false);
         addDockAction(dock, R.id.dashboard_display, R.string.footer_display, R.drawable.ic_dock_display,
                 v -> showDisplayMenu());
         addDockAction(dock, R.id.dashboard_about, R.string.footer_about, R.drawable.ic_dock_about,
@@ -354,16 +366,19 @@ public class MainActivity extends Activity {
         Button action = button(getString(label), false);
         action.setId(id);
         action.setGravity(Gravity.CENTER);
-        action.setMinimumHeight(dp(56));
-        action.setPadding(dp(8), dp(6), dp(8), dp(6));
+        action.setMinimumHeight(dp(ACTION_HEIGHT_DP));
+        action.setPadding(dp(8), dp(3), dp(8), dp(3));
         action.setCompoundDrawablesRelativeWithIntrinsicBounds(0, icon, 0, 0);
-        action.setCompoundDrawablePadding(dp(4));
+        action.setCompoundDrawablePadding(dp(2));
         int accent = color(R.color.link);
         action.setCompoundDrawableTintList(ColorStateList.valueOf(accent));
         int ripple = (accent & 0x00ffffff) | 0x26000000;
-        action.setBackground(new RippleDrawable(ColorStateList.valueOf(ripple), null, rounded(Color.WHITE, 28)));
+        action.setBackground(new RippleDrawable(ColorStateList.valueOf(ripple),
+                rounded(color(R.color.button_surface), 14), null));
         action.setOnClickListener(click);
-        dock.addView(action, new LinearLayout.LayoutParams(0, -2, 1));
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, -1, 1);
+        if (dock.getChildCount() == 0) params.setMarginEnd(dp(8));
+        dock.addView(action, params);
     }
 
     private TextView text(String value, float size, int textColor) {
