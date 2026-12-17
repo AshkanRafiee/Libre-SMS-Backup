@@ -93,6 +93,8 @@ public final class RestoreEngine {
         }
         if (schema != ArchiveFormat.PAYLOAD_SCHEMA)
             throw new IOException("unsupported backup payload version");
+        if ((long) result.smsCount + result.callsCount + result.mmsCount + result.rcsCount > Integer.MAX_VALUE)
+            throw new IOException("too many records to restore");
         return result;
     }
 

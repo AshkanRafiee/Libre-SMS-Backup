@@ -161,14 +161,21 @@ public final class ArchiveFormat {
         return count;
     }
 
-    public static synchronized PreparedRestore prepareRestore(Context context, Uri source, char[] password)
+    public static PreparedRestore prepareRestore(Context context, Uri source, char[] password)
             throws Exception {
+        return prepareRestore(context, source, password, null);
+    }
+
+    public static synchronized PreparedRestore prepareRestore(Context context, Uri source, char[] password,
+            java.util.function.LongConsumer progress) throws Exception {
         if (source == null || password == null) throw new IllegalArgumentException();
         File stage = null;
         FileInputStream plaintext = null;
         boolean ownershipTransferred = false;
         try {
-            stage = File.createTempFile("libresmsbackup-restore-", ".json", context.getCacheDir());
+            checkInterrupted();
+            File cache = context.getCacheDir();
+            stage = File.createTempFile("libresmsbackup-restore-", ".json", cache);
             plaintext = new FileInputStream(stage);
             boolean encrypted;
             try (FileOutputStream output = new FileOutputStream(stage)) {
@@ -177,12 +184,15 @@ public final class ArchiveFormat {
                 stage = null;
                 try (InputStream raw = context.getContentResolver().openInputStream(source)) {
                     if (raw == null) throw new IOException("cannot open source");
-                    encrypted = ArchiveCrypto.stagePayload(new BufferedInputStream(raw), output, password);
+                    encrypted = ArchiveCrypto.stagePayload(new BufferedInputStream(raw),
+                            new RestoreStage(output, cache::getUsableSpace, progress), password);
                 }
             }
             PreparedRestore prepared = new PreparedRestore(plaintext, encrypted);
             ownershipTransferred = true;
             return prepared;
+        } catch (IOException failure) {
+            throw StorageFailure.classify(true, failure);
         } finally {
             Arrays.fill(password, '\0');
             if (stage != null) stage.delete();

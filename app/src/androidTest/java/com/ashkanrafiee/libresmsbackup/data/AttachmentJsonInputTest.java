@@ -13,6 +13,24 @@ import java.nio.charset.StandardCharsets;
 import junit.framework.TestCase;
 
 public class AttachmentJsonInputTest extends TestCase {
+    public void testAttachmentSpanningFourGiBBoundary() throws Exception {
+        File file = File.createTempFile("large-range-", ".json");
+        long start = (1L << 32) - 2;
+        try (java.io.RandomAccessFile sparse = new java.io.RandomAccessFile(file, "rw")) {
+            sparse.seek(start);
+            sparse.writeBytes("YWJj");
+            try (InputStream data = java.util.Base64.getDecoder().wrap(
+                    AttachmentJsonInput.openBase64(sparse.getChannel(), start, 4))) {
+                assertEquals('a', data.read());
+                assertEquals('b', data.read());
+                assertEquals('c', data.read());
+                assertEquals(-1, data.read());
+            }
+        } finally {
+            file.delete();
+        }
+    }
+
     public void testRestoresEscapedAttachmentByByteRangeWithoutChangingOtherFields() throws Exception {
         String prefix = "{\"sms\":[{\"body\":\"متن \\\"dataBase64\\\": \\\"x\\\"\","
                 + "\"dataBase64\":\"keep\"}],\"\\u006dms\":{\"messages\":[{\"parts\":[{"

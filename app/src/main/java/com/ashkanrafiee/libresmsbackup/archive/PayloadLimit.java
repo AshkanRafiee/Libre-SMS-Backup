@@ -7,7 +7,8 @@ import java.io.OutputStream;
 
 /** Bounds payload bytes, not the container header. */
 final class PayloadLimit {
-    private static final long MAX_PLAINTEXT_BYTES = 2L * 1024 * 1024 * 1024;
+    // Both streaming formats share a finite work budget, even for an endless SAF source.
+    private static final long MAX_PLAINTEXT_BYTES = 32L * 1024 * 1024 * 1024;
     static final long MAX_ENCRYPTED_BYTES = 512L * 1024 * 1024;
 
     private PayloadLimit() {}

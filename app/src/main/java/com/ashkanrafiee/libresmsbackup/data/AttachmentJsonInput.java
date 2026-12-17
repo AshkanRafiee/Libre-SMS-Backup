@@ -285,6 +285,7 @@ final class AttachmentJsonInput extends InputStream {
 
             private boolean fill() throws IOException {
                 if (!bytes.hasRemaining()) {
+                    if (Thread.currentThread().isInterrupted()) throw new java.io.InterruptedIOException();
                     if (remaining == 0) return false;
                     bytes.clear();
                     bytes.limit((int) Math.min(bytes.capacity(), remaining));
