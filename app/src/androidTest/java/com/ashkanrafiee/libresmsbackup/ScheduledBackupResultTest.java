@@ -42,6 +42,7 @@ public class ScheduledBackupResultTest extends TestCase {
             ScheduledBackupJobService.Run verifying = new ScheduledBackupJobService.Run();
             provider.onVerify = () -> assertTrue(verifying.stop());
             ScheduledBackupReceiver.runOnce(context, verifying);
+            assertTrue(verifying.stopped);
             assertEquals(0, provider.published);
             assertEquals(TestProvider.PARTIAL, provider.lastDeleted);
 
@@ -187,7 +188,8 @@ public class ScheduledBackupResultTest extends TestCase {
 
         @Override public Cursor query(Uri uri, String[] projection, String selection, String[] args, String order) {
             if (PARTIAL.equals(uri)) {
-                if (onVerify != null) onVerify.run();
+                // The first query identifies the partial before streaming; verification follows export.
+                if (onVerify != null && file.length() > 0) onVerify.run();
                 return row(projection, partialName);
             }
             if ("test.backups".equals(uri.getAuthority())) {
