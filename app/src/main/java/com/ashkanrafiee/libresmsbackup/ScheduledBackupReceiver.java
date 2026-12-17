@@ -103,8 +103,12 @@ public final class ScheduledBackupReceiver extends BroadcastReceiver {
                 destination = ScheduleManager.newBackupFile(context, folder, encrypted);
                 if (cancelled.getAsBoolean()) return;
                 ArchiveFormat.BackupSummary summary = ArchiveFormat.create(context, destination, password, encrypted,
-                        includeSms, includeCalls, includeRestrictedMessages, (written, total) -> {
-                            if (run.stopped || Thread.currentThread().isInterrupted()) throw new CancellationException();
+                        includeSms, includeCalls, includeRestrictedMessages, new ArchiveFormat.BackupProgressListener() {
+                            @Override public boolean needsTotal() { return false; }
+
+                            @Override public void onProgress(int written, int total) {
+                                if (run.stopped || Thread.currentThread().isInterrupted()) throw new CancellationException();
+                            }
                         });
                 if (cancelled.getAsBoolean()) return;
                 destination = ScheduleManager.publishBackupFile(context, destination, cancelled);

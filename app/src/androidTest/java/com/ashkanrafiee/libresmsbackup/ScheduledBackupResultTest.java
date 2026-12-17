@@ -126,6 +126,7 @@ public class ScheduledBackupResultTest extends TestCase {
         assertFalse(schedule.contains("last_error"));
         assertTrue(schedule.contains("last_success"));
         assertEquals(1, schedule.getInt("last_omitted_attachments", -1));
+        assertEquals("scheduled export should visit the MMS only once", 1, provider.mmsVisits);
         assertEquals(1, provider.published);
         if (manager != null) assertPosted(manager, context.getString(R.string.backup_saved_with_omissions),
                 BackupSummaryFormatter.omittedAttachments(context, 1));
@@ -155,6 +156,7 @@ public class ScheduledBackupResultTest extends TestCase {
         private static final Uri SAVED = Uri.parse("content://test.backups/tree/root/document/saved");
         Runnable onVerify, onRename, onRetention;
         int retentionScans;
+        int mmsVisits;
         Uri lastDeleted;
         private final File file;
         private String partialName;
@@ -205,7 +207,14 @@ public class ScheduledBackupResultTest extends TestCase {
                     Arrays.fill(body, 'a');
                     return row(new String[]{"body"}, new String(body));
                 case "content://mms":
-                    return missingAttachment ? row(new String[]{"_id"}, 1L) : new MatrixCursor(new String[]{"_id"});
+                    MatrixCursor messages = new MatrixCursor(new String[]{"_id"}) {
+                        @Override public boolean onMove(int oldPosition, int newPosition) {
+                            mmsVisits++;
+                            return true;
+                        }
+                    };
+                    if (missingAttachment) messages.addRow(new Object[]{1L});
+                    return messages;
                 case "content://mms/1/part":
                     return row(new String[]{"_id", "ct"}, 2L, "image/png");
                 case "content://mms/1/addr":

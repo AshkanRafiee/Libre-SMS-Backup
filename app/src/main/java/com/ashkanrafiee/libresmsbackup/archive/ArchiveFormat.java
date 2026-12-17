@@ -55,6 +55,9 @@ public final class ArchiveFormat {
 
     @FunctionalInterface
     public interface BackupProgressListener {
+        /** Return false to skip counting records and receive -1 as the total. */
+        default boolean needsTotal() { return true; }
+
         /** Reports serialized top-level records on the calling thread, before the archive is saved. */
         void onProgress(int exported, int total);
         /** Cumulative archive bytes written to the destination, including header and encryption. */
@@ -728,7 +731,9 @@ public final class ArchiveFormat {
         ExportProgress(BackupProgressListener listener, Cursor sms, Cursor calls, Cursor mms, Cursor chats)
                 throws InterruptedIOException {
             this.listener = listener;
-            total = Math.toIntExact((long) rowCount(sms) + rowCount(calls) + rowCount(chats) + mmsCount(mms));
+            total = listener.needsTotal()
+                    ? Math.toIntExact((long) rowCount(sms) + rowCount(calls) + rowCount(chats) + mmsCount(mms))
+                    : -1;
             listener.onProgress(0, total);
         }
 
