@@ -129,18 +129,52 @@ public class PreparedRestoreTest extends TestCase {
         }
     }
 
+    public void testInvalidFinalTagBlocksProviderQueriesAndWrites() throws Exception {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return;
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        TestCallLog provider = new TestCallLog();
+        ContentResolver resolver = ContentResolver.wrap(provider);
+        Context guarded = new ContextWrapper(context) {
+            @Override public ContentResolver getContentResolver() { return resolver; }
+        };
+        File archive = File.createTempFile("auth-test-", ".lsb.enc", context.getCacheDir());
+        try {
+            // A complete, actionable record precedes the damaged end marker.
+            try (OutputStream raw = new FileOutputStream(archive);
+                 OutputStream output = ArchiveCrypto.openEncrypted(raw, null, password())) {
+                output.write(("{\"schema\":2,\"sms\":[],\"calls\":[{\"number\":\"5550100\","
+                        + "\"date\":1700000000000,\"duration\":57,\"type\":1}]}").getBytes(StandardCharsets.UTF_8));
+            }
+            flipLastByte(archive);
+            try {
+                ArchiveFormat.restore(guarded, Uri.fromFile(archive), password());
+                fail("restore must authenticate the entire archive first");
+            } catch (java.io.IOException expected) {
+                assertTrue(ArchiveCrypto.isAuthenticationFailure(expected));
+            }
+            assertEquals(0, provider.queries);
+            assertTrue(provider.rows.isEmpty());
+        } finally {
+            archive.delete();
+        }
+    }
+
+    private static void flipLastByte(File archive) throws Exception {
+        try (RandomAccessFile file = new RandomAccessFile(archive, "rw")) {
+            long last = file.length() - 1;
+            file.seek(last);
+            int tagByte = file.readUnsignedByte();
+            file.seek(last);
+            file.write(tagByte ^ 1);
+        }
+    }
+
     public void testTamperedArchiveDoesNotLeaveAStagedPayload() throws Exception {
         Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
         File archive = File.createTempFile("preview-test-", ".lsb", context.getCacheDir());
         try {
             writeArchive(archive, true);
-            try (RandomAccessFile file = new RandomAccessFile(archive, "rw")) {
-                long last = file.length() - 1;
-                file.seek(last);
-                int tagByte = file.readUnsignedByte();
-                file.seek(last);
-                file.write(tagByte ^ 1);
-            }
+            flipLastByte(archive);
             int before = countStaged(context);
             char[] password = password();
             try (ArchiveFormat.PreparedRestore ignored =
@@ -201,11 +235,13 @@ public class PreparedRestoreTest extends TestCase {
 
     private static final class TestCallLog extends ContentProvider {
         final List<ContentValues> rows = new ArrayList<>();
+        int queries;
 
         @Override public boolean onCreate() { return true; }
 
         @Override public Cursor query(Uri uri, String[] projection, String selection, String[] args,
                 String order) {
+            queries++;
             assertEquals(CallLog.Calls.CONTENT_URI, uri);
             MatrixCursor cursor = new MatrixCursor(projection);
             for (ContentValues values : rows) {
