@@ -133,7 +133,7 @@ public final class ScheduledBackupReceiver extends BroadcastReceiver {
         }
     }
 
-    private static void deleteDestination(Context context, Uri destination) {
+    static void deleteDestination(Context context, Uri destination) {
         if (destination == null) return;
         try {
             if (DocumentsContract.deleteDocument(context.getContentResolver(), destination)) return;

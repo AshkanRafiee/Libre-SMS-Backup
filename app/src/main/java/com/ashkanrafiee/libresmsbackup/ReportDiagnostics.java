@@ -9,6 +9,7 @@ import java.util.Locale;
 final class ReportDiagnostics {
     static final String RESTORE_AUTHENTICATION_FAILED = "authentication_failed";
     static final String RESTORE_INSPECTION_FAILED = "inspection_failed";
+    static final String RESTORE_LOW_SPACE = "internal_space_low";
     static final String RESTORE_ARCHIVE_TOO_LARGE = "archive_too_large";
     static final String RESTORE_ENCRYPTED_ARCHIVE_TOO_LARGE = "encrypted_archive_too_large";
     static final String RESTORE_EXECUTION_FAILED = "execution_failed";
@@ -34,6 +35,7 @@ final class ReportDiagnostics {
         report.append("app_version=").append(safe(BuildConfig.VERSION_NAME)).append('\n');
         report.append("android_version=").append(safe(Build.VERSION.RELEASE)).append('\n');
         report.append("android_api=").append(Build.VERSION.SDK_INT).append('\n');
+        report.append("app_heap_mib=").append(Runtime.getRuntime().maxMemory() >> 20).append('\n');
         report.append("device=").append(safe(deviceName())).append('\n');
         report.append("rom=").append(safe(romName())).append('\n');
         report.append("build_number=").append(safe(Build.DISPLAY)).append('\n');
@@ -64,6 +66,7 @@ final class ReportDiagnostics {
     private static boolean isRestoreErrorCode(String code) {
         return RESTORE_AUTHENTICATION_FAILED.equals(code)
                 || RESTORE_INSPECTION_FAILED.equals(code)
+                || RESTORE_LOW_SPACE.equals(code)
                 || RESTORE_ARCHIVE_TOO_LARGE.equals(code)
                 || RESTORE_ENCRYPTED_ARCHIVE_TOO_LARGE.equals(code)
                 || RESTORE_EXECUTION_FAILED.equals(code)

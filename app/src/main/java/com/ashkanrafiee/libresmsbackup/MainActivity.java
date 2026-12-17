@@ -40,7 +40,8 @@ import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import com.ashkanrafiee.libresmsbackup.archive.ArchiveCrypto;
+import java.util.concurrent.CancellationException;
+import java.util.concurrent.atomic.AtomicBoolean;
 import com.ashkanrafiee.libresmsbackup.archive.ArchiveFormat;
 import com.ashkanrafiee.libresmsbackup.data.RestoreEngine;
 import com.ashkanrafiee.libresmsbackup.retention.RetentionPolicy;
@@ -106,6 +107,7 @@ public class MainActivity extends Activity {
     private TextView operationMessage;
     private ProgressBar operationProgress;
     private boolean operationBusy;
+    private AtomicBoolean backupCancellable;
 
     private int dp(float value) {
         return (int) (value * getResources().getDisplayMetrics().density + .5f);
@@ -1339,13 +1341,28 @@ public class MainActivity extends Activity {
                 operationMessage.setPadding(0, 0, 0, dp(14)); content.addView(operationMessage);
                 operationProgress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
                 content.addView(operationProgress, new LinearLayout.LayoutParams(-1, dp(8)));
-                operationDialog = new AlertDialog.Builder(this).setView(content).setCancelable(false).create();
+                operationDialog = new AlertDialog.Builder(this).setView(content).setCancelable(false)
+                        .setNegativeButton(R.string.action_cancel, null).create();
                 operationDialog.setCanceledOnTouchOutside(false);
             }
             operationMessage.setText(message);
             operationProgress.setIndeterminate(true);
             if (!operationDialog.isShowing()) operationDialog.show();
+            Button cancel = operationDialog.getButton(AlertDialog.BUTTON_NEGATIVE);
+            boolean checking = restoreSession != null && restoreSession.step == RestoreSession.Step.INSPECTING;
+            cancel.setVisibility(backupCancellable != null || checking ? View.VISIBLE : View.GONE);
+            cancel.setEnabled(true);
+            cancel.setOnClickListener(v -> {
+                if (backupCancellable != null && backupCancellable.compareAndSet(true, false)) {
+                    cancel.setEnabled(false);
+                    operationMessage.setText(R.string.backup_cancelling);
+                } else if (restoreSession != null && restoreSession.step == RestoreSession.Step.INSPECTING) {
+                    cancelRestore(restoreSession);
+                    setBusy(false, getString(R.string.status_ready));
+                }
+            });
         } else if (operationDialog != null && operationDialog.isShowing()) {
+            backupCancellable = null;
             operationDialog.dismiss();
         }
         updateOperationControls();
@@ -1373,30 +1390,24 @@ public class MainActivity extends Activity {
             return;
         }
         final Uri[] destination = {initialDestination};
+        AtomicBoolean cancellable = new AtomicBoolean(true);
+        backupCancellable = cancellable;
+        boolean encrypted = BackupOptions.encrypted(this);
         setBusy(true, getString(R.string.status_backing_up));
         executor.execute(() -> {
             char[] secret = password;
             long attempt = System.currentTimeMillis();
             ScheduleManager.prefs(this).edit().putLong("manual_last_attempt", attempt).apply();
             try {
-                if (BackupOptions.encrypted(this)) secret = EncryptionPassword.load(this);
-                if (BackupOptions.encrypted(this) && secret == null) throw new IllegalStateException(getString(R.string.encryption_password_missing));
-                long[] lastProgress = {0};
+                if (encrypted) secret = EncryptionPassword.load(this);
+                if (encrypted && secret == null) throw new IllegalStateException(getString(R.string.encryption_password_missing));
                 ArchiveFormat.BackupSummary summary = ArchiveFormat.create(this, destination[0], secret,
-                        BackupOptions.encrypted(this), BackupOptions.includeSms(this), BackupOptions.includeCalls(this),
-                        BackupOptions.includeRestrictedMessages(this), (exported, total) -> {
-                            long now = SystemClock.uptimeMillis();
-                            if (exported > 1 && exported != total && now - lastProgress[0] < 100) return;
-                            lastProgress[0] = now;
-                            runOnUiThread(() -> {
-                                if (isDestroyed() || !operationBusy) return;
-                                String message = getString(R.string.backup_progress, exported, total);
-                                if (exported == total) {
-                                    message += "\n" + getString(R.string.backup_progress_saving);
-                                }
-                                showRecordProgress(message, exported, total);
-                            });
-                        });
+                        encrypted, BackupOptions.includeSms(this), BackupOptions.includeCalls(this),
+                        BackupOptions.includeRestrictedMessages(this), new BackupProgress(cancellable));
+                if (!cancellable.compareAndSet(true, false)) throw new CancellationException();
+                runOnUiThread(() -> {
+                    if (!isDestroyed()) operationDialog.getButton(AlertDialog.BUTTON_NEGATIVE).setEnabled(false);
+                });
                 destination[0] = ScheduleManager.publishBackupFile(this, destination[0]);
                 ScheduleManager.prefs(this).edit()
                         .putLong("manual_last_success", System.currentTimeMillis())
@@ -1404,6 +1415,7 @@ public class MainActivity extends Activity {
                         .remove("manual_last_error").apply();
                 try { ScheduleManager.prune(this); } catch (Exception ignored) { }
                 runOnUiThread(() -> {
+                    if (isDestroyed() || isFinishing()) return;
                     String completed = BackupSummaryFormatter.format(this, summary);
                     setBusy(false, completed);
                     if (summary.omittedAttachments > 0) {
@@ -1425,26 +1437,66 @@ public class MainActivity extends Activity {
                     }
                 });
             } catch (Exception error) {
-                try { getContentResolver().delete(destination[0], null, null); } catch (Exception ignored) { }
+                ScheduledBackupReceiver.deleteDestination(this, destination[0]);
                 final String failure;
-                if (error instanceof ArchiveCrypto.PayloadTooLargeException) {
-                    boolean encrypted = ((ArchiveCrypto.PayloadTooLargeException) error).encrypted;
-                    failure = getString(encrypted ? R.string.backup_error_encrypted_too_large
-                            : R.string.backup_error_archive_too_large);
-                } else if (error instanceof ArchiveFormat.MetadataLimitException) {
-                    failure = getString(R.string.backup_error_metadata_limit);
+                String detail = BackupFailure.message(this, error);
+                if (error instanceof CancellationException) {
+                    failure = getString(R.string.backup_cancelled);
+                } else if (detail != null) {
+                    failure = detail;
                 } else {
                     failure = error instanceof SmsAccess.RestrictedException
                             ? getString(R.string.error_sms_restricted) : getString(R.string.error_generic);
                 }
                 ScheduleManager.prefs(this).edit().putString("manual_last_error", failure).apply();
-                runOnUiThread(() -> { setBusy(false, failure);
+                runOnUiThread(() -> {
+                    if (isDestroyed() || isFinishing()) return;
+                    setBusy(false, failure);
                     setStatus(getString(R.string.status_backup_failed, formatStatusTime(attempt)),
                             getString(R.string.status_detail_error, getString(R.string.status_manual_backup), failure));
                     Toast.makeText(this, failure, Toast.LENGTH_LONG).show();
                     offerRestrictedSmsRoleSwitchBack(); });
+            } finally {
+                if (secret != null) java.util.Arrays.fill(secret, '\0');
             }
         });
+    }
+
+    private final class BackupProgress implements ArchiveFormat.BackupProgressListener {
+        private final AtomicBoolean cancellable;
+        private long lastUpdate;
+        private long bytes;
+        private int exported;
+        private int total;
+
+        BackupProgress(AtomicBoolean cancellable) { this.cancellable = cancellable; }
+
+        @Override public void onBytesWritten(long value) {
+            bytes = value;
+            update(false);
+        }
+
+        @Override public void onProgress(int count, int records) {
+            exported = count;
+            total = records;
+            update(count <= 1 || count == records);
+        }
+
+        private void update(boolean force) {
+            if (!cancellable.get()) throw new CancellationException();
+            long now = SystemClock.uptimeMillis();
+            if (!force && now - lastUpdate < 100) return;
+            lastUpdate = now;
+            int done = exported, records = total;
+            long mib = bytes >> 20;
+            runOnUiThread(() -> {
+                if (isDestroyed() || backupCancellable != cancellable || !cancellable.get()) return;
+                String message = getString(R.string.backup_progress, done, records);
+                if (mib > 0) message += "\n" + getString(R.string.backup_progress_bytes, mib);
+                if (done == records) message += "\n" + getString(R.string.backup_progress_saving);
+                showRecordProgress(message, done, records);
+            });
+        }
     }
 
     private void inspectRestore(char[] password) {
@@ -1473,6 +1525,9 @@ public class MainActivity extends Activity {
                 case DONE -> finishRestore(session);
                 default -> { } // Android owns the permission/role request UI.
             }
+        }
+        if (session.step == RestoreSession.Step.INSPECTING && session.readMiB > 0) {
+            operationMessage.setText(getString(R.string.restore_check_progress, session.readMiB));
         }
         if (session.step == RestoreSession.Step.WRITING) {
             showRecordProgress(getString(R.string.restore_progress,

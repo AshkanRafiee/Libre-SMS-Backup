@@ -9,6 +9,7 @@ import android.os.SystemClock;
 
 import com.ashkanrafiee.libresmsbackup.archive.ArchiveCrypto;
 import com.ashkanrafiee.libresmsbackup.archive.ArchiveFormat;
+import com.ashkanrafiee.libresmsbackup.archive.StorageFailure;
 import com.ashkanrafiee.libresmsbackup.data.RestoreEngine;
 
 import java.io.InputStream;
@@ -42,7 +43,9 @@ final class RestoreSession {
     boolean previewFailed;
     int error;
     Runnable onChange;
-    private boolean abandoned;
+    private volatile boolean abandoned;
+    private Thread inspecting;
+    long readMiB;
     boolean smsRecoveryArmed;
 
     RestoreSession(Uri source) {
@@ -122,7 +125,21 @@ final class RestoreSession {
         changed();
         executor.execute(() -> {
             try {
-                ArchiveFormat.PreparedRestore result = ArchiveFormat.prepareRestore(application, source, password);
+                synchronized (this) {
+                    if (abandoned) return;
+                    inspecting = Thread.currentThread();
+                }
+                long[] lastUpdate = {0};
+                ArchiveFormat.PreparedRestore result = ArchiveFormat.prepareRestore(application, source, password, bytes -> {
+                    long now = SystemClock.uptimeMillis();
+                    if (now - lastUpdate[0] < 150) return;
+                    lastUpdate[0] = now;
+                    main.post(() -> {
+                        if (abandoned || step != Step.INSPECTING) return;
+                        readMiB = bytes >> 20;
+                        changed();
+                    });
+                });
                 main.post(() -> {
                     if (abandoned) {
                         result.close();
@@ -139,6 +156,9 @@ final class RestoreSession {
                 });
             } catch (Exception failure) {
                 main.post(() -> finishPreviewFailure(application, failure));
+            } finally {
+                synchronized (this) { inspecting = null; }
+                java.util.Arrays.fill(password, '\0');
             }
         });
     }
@@ -148,7 +168,10 @@ final class RestoreSession {
         previewFailed = true;
         int message;
         String code;
-        if (failure instanceof ArchiveCrypto.PayloadTooLargeException) {
+        if (failure instanceof StorageFailure) {
+            message = R.string.error_internal_space;
+            code = ReportDiagnostics.RESTORE_LOW_SPACE;
+        } else if (failure instanceof ArchiveCrypto.PayloadTooLargeException) {
             ArchiveCrypto.PayloadTooLargeException sizeFailure = (ArchiveCrypto.PayloadTooLargeException) failure;
             message = sizeFailure.heapLimited ? R.string.restore_error_encrypted_too_large
                     : R.string.restore_error_archive_too_large;
@@ -216,9 +239,10 @@ final class RestoreSession {
         changed();
     }
 
-    void abandon() {
+    synchronized void abandon() {
         onChange = null;
         abandoned = true;
+        if (inspecting != null) inspecting.interrupt();
         if (step != Step.WRITING) releaseSmsSwitchBack();
         if (prepared != null) {
             prepared.close();
