@@ -34,6 +34,45 @@ import javax.crypto.spec.SecretKeySpec;
 import junit.framework.TestCase;
 
 public class PreparedRestoreTest extends TestCase {
+    // Opt in with -e multiGiB true. Needs > 4 GiB of scratch space; never touches real records.
+    public void testCallAfterTwoGiBOfEncryptedAttachmentData() throws Exception {
+        if (!"true".equals(InstrumentationRegistry.getArguments().getString("multiGiB"))) return;
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        assertTrue(context.getCacheDir().getUsableSpace() > (5L << 30));
+        TestCallLog callLog = new TestCallLog();
+        ContentResolver resolver = ContentResolver.wrap(callLog);
+        Context restoreContext = new ContextWrapper(context) {
+            @Override public ContentResolver getContentResolver() { return resolver; }
+        };
+        File archive = File.createTempFile("large-preview-", ".lsb.enc", context.getCacheDir());
+        try {
+            byte[] block = new byte[65536];
+            Arrays.fill(block, (byte) 'A');
+            try (OutputStream raw = new java.io.BufferedOutputStream(new FileOutputStream(archive));
+                 OutputStream output = ArchiveCrypto.openEncrypted(raw, context, password())) {
+                output.write("{\"schema\":2,\"rcs\":{\"files\":[".getBytes(StandardCharsets.UTF_8));
+                for (int file = 0; file < 32; file++) {
+                    if (file != 0) output.write(',');
+                    output.write("{\"dataBase64\":\"".getBytes(StandardCharsets.UTF_8));
+                    for (int i = 0; i < 1024; i++) output.write(block);
+                    output.write("\"}".getBytes(StandardCharsets.UTF_8));
+                }
+                output.write(("]},\"calls\":[{\"number\":\"5550100\",\"date\":1700000000000,"
+                        + "\"duration\":57,\"type\":1}]}").getBytes(StandardCharsets.UTF_8));
+            }
+            assertTrue(archive.length() > (2L << 30));
+            try (ArchiveFormat.PreparedRestore prepared = ArchiveFormat.prepareRestore(
+                    context, Uri.fromFile(archive), password())) {
+                assertEquals(1, prepared.summary.callsCount);
+                assertTrue(archive.delete());
+                assertEquals(1, prepared.restore(restoreContext, false, true).callsAdded);
+                assertEquals("5550100", callLog.rows.get(0).getAsString("number"));
+            }
+        } finally {
+            archive.delete();
+        }
+    }
+
     private static final byte[] PAYLOAD = "{\"schema\":2,\"sms\":[{}],\"calls\":[]}"
             .getBytes(StandardCharsets.UTF_8);
 
