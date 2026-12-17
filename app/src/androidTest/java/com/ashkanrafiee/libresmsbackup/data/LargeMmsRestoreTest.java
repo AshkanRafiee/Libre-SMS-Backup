@@ -15,6 +15,7 @@ import android.provider.Telephony;
 
 import androidx.test.platform.app.InstrumentationRegistry;
 
+import com.ashkanrafiee.libresmsbackup.archive.ArchiveCrypto;
 import com.ashkanrafiee.libresmsbackup.archive.ArchiveFormat;
 
 import java.io.BufferedOutputStream;
@@ -57,12 +58,20 @@ public class LargeMmsRestoreTest extends TestCase {
                     + "\"status\":\"available\"}}";
 
     public void testLargeLegacyEncryptedMmsRestoresOnce() throws Exception {
+        checkLargeEncryptedMms(true);
+    }
+
+    public void testCurrentEncryptedWriterRestoresMmsBeyondQuarterHeap() throws Exception {
+        checkLargeEncryptedMms(false);
+    }
+
+    private void checkLargeEncryptedMms(boolean legacy) throws Exception {
         // ContentResolver.wrap and explicit platform BC access require Android 12 for this test.
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return;
         Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
         File archive = File.createTempFile("large-mms-", ".lsb.enc", context.getCacheDir());
         try (TestMmsProvider provider = new TestMmsProvider(context)) {
-            byte[][] expectedDigests = writeLargeArchive(archive);
+            byte[][] expectedDigests = legacy ? writeLargeLegacyArchive(archive) : writeCurrentArchive(archive);
             try (ArchiveFormat.PreparedRestore prepared = ArchiveFormat.prepareRestore(
                     context, Uri.fromFile(archive), password())) {
                 assertTrue(prepared.encrypted);
@@ -265,8 +274,24 @@ public class LargeMmsRestoreTest extends TestCase {
         }
     }
 
-    // Write the legacy LSMBK002 container independently of the current writer's heap-based cap.
-    private static byte[][] writeLargeArchive(File archive) throws Exception {
+    private static byte[][] writeCurrentArchive(File archive) throws Exception {
+        try (OutputStream raw = new BufferedOutputStream(new FileOutputStream(archive));
+             OutputStream output = ArchiveCrypto.openEncrypted(raw, null, password())) {
+            // On larger heaps, pad the JSON rather than exceeding the per-attachment limit.
+            long encodedBytes = 4L * ((LARGE_BYTES + 2) / 3);
+            long oldLimit = Runtime.getRuntime().maxMemory() / 4;
+            byte[] spaces = new byte[32 * 1024];
+            Arrays.fill(spaces, (byte) ' ');
+            while (encodedBytes <= oldLimit) {
+                output.write(spaces);
+                encodedBytes += spaces.length;
+            }
+            return writeMms(output);
+        }
+    }
+
+    // Write the legacy LSMBK002 container independently of the current writer.
+    private static byte[][] writeLargeLegacyArchive(File archive) throws Exception {
         byte[] header = ("{\"format\":\"LSMBK\",\"version\":2,\"kdf\":{"
                 + "\"algorithm\":\"PBKDF2WithHmacSHA256\",\"iterations\":100000,"
                 + "\"salt\":\"AAAAAAAAAAAAAAAAAAAAAA==\",\"keyBits\":256},"
@@ -283,16 +308,20 @@ public class LargeMmsRestoreTest extends TestCase {
             raw.writeInt(header.length);
             raw.write(header);
             try (OutputStream output = new CipherOutputStream(raw, cipher)) {
-                writeJson(output, MMS_START + "{\"dataBase64\":\"");
-                byte[] large = writePart(output, LARGE_BYTES, 7, false);
-                writeJson(output, "\",\"row\":{\"ct\":\"application/octet-stream\",\"name\":\"large.bin\"}},"
-                        + "{\"row\":{\"ct\":\"application/octet-stream\",\"name\":\"small.bin\"},"
-                        + "\"data\\u0042ase64\":\"");
-                byte[] small = writePart(output, SMALL_BYTES, 13, true);
-                writeJson(output, "\"}" + MMS_END);
-                return new byte[][]{large, small};
+                return writeMms(output);
             }
         }
+    }
+
+    private static byte[][] writeMms(OutputStream output) throws Exception {
+        writeJson(output, MMS_START + "{\"dataBase64\":\"");
+        byte[] large = writePart(output, LARGE_BYTES, 7, false);
+        writeJson(output, "\",\"row\":{\"ct\":\"application/octet-stream\",\"name\":\"large.bin\"}},"
+                + "{\"row\":{\"ct\":\"application/octet-stream\",\"name\":\"small.bin\"},"
+                + "\"data\\u0042ase64\":\"");
+        byte[] small = writePart(output, SMALL_BYTES, 13, true);
+        writeJson(output, "\"}" + MMS_END);
+        return new byte[][]{large, small};
     }
 
     private static byte[] writePart(OutputStream output, int size, int seed, boolean escapedPrefix)
