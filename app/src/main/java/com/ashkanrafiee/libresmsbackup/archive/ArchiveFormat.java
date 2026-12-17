@@ -5,6 +5,7 @@ import android.content.Context;
 import android.database.Cursor;
 import android.net.Uri;
 import android.provider.CallLog;
+import android.provider.OpenableColumns;
 import android.provider.Telephony;
 import android.util.Base64;
 import android.util.JsonReader;
@@ -20,6 +21,7 @@ import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.InterruptedIOException;
 import java.io.OutputStream;
 import java.io.OutputStreamWriter;
 import java.nio.charset.StandardCharsets;
@@ -55,6 +57,8 @@ public final class ArchiveFormat {
     public interface BackupProgressListener {
         /** Reports serialized top-level records on the calling thread, before the archive is saved. */
         void onProgress(int exported, int total);
+        /** Cumulative archive bytes written to the destination, including header and encryption. */
+        default void onBytesWritten(long bytes) {}
     }
 
     public static synchronized BackupSummary create(Context context, Uri destination, char[] password,
@@ -74,14 +78,19 @@ public final class ArchiveFormat {
             boolean includeRestrictedMessages, BackupProgressListener listener) throws Exception {
         if (destination == null || (encrypted && password == null)) throw new IllegalArgumentException();
         File temp = null;
+        boolean internal = false;
         BackupSummary summary;
         AttachmentCounts attachments = new AttachmentCounts();
         try {
+            checkInterrupted();
             if (includeRestrictedMessages) {
                 com.ashkanrafiee.libresmsbackup.SmsAccess.requireReadable(context);
             }
-            temp = File.createTempFile("libresmsbackup-", ".tmp", context.getCacheDir());
-            try (OutputStream raw = new BufferedOutputStream(new FileOutputStream(temp));
+            // Only unpublished documents are safe to truncate before export succeeds.
+            internal = !isPartial(context, destination);
+            if (internal) temp = File.createTempFile("libresmsbackup-", ".tmp", context.getCacheDir());
+            try (OutputStream raw = new BufferedOutputStream(temp == null
+                         ? openDestination(context, destination, listener) : new FileOutputStream(temp));
                  AttachmentJsonOutput payload = new AttachmentJsonOutput(new OutputStreamWriter(
                           ArchiveCrypto.openOutput(raw, context, password, encrypted), StandardCharsets.UTF_8));
                  JsonWriter json = new JsonWriter(payload);
@@ -103,16 +112,24 @@ public final class ArchiveFormat {
                 int mmsCount = writeMmsSection(context, json, payload, includeSms, mms, attachments, progress);
                 json.name("rcs");
                 int rcsCount = writeRcsSection(context, json, payload, includeSms, chats, attachments, progress);
+                checkInterrupted();
                 json.endObject();
+                json.flush();
                 summary = new BackupSummary(smsCount, callCount, mmsCount, rcsCount, attachments.omitted);
                 // Closing JsonWriter also finalizes the encrypted payload.
             }
-            copyFileToUri(context, temp, destination);
+            checkInterrupted();
+            if (temp != null) {
+                internal = false;
+                copyFileToUri(context, temp, destination, listener);
+                checkInterrupted();
+            }
             return summary;
+        } catch (IOException failure) {
+            if (failure instanceof StorageFailure) throw failure;
+            throw StorageFailure.classify(internal, failure);
         } finally {
             if (password != null) Arrays.fill(password, '\0');
-            // A failed operation leaves no usable archive at the app's cache location.
-            // The destination, if interrupted, is missing the GCM tag and cannot be restored.
             if (temp != null) temp.delete();
         }
     }
@@ -135,6 +152,7 @@ public final class ArchiveFormat {
         int count = 0;
         json.beginArray();
         if (cursor != null) while (cursor.moveToNext()) {
+            checkInterrupted();
             writeCursorRow(json, cursor, null);
             count++;
             if (progress != null) progress.recordWritten();
@@ -333,6 +351,7 @@ public final class ArchiveFormat {
         if (messages != null) {
             int idIndex = messages.getColumnIndex("_id");
             while (idIndex >= 0 && messages.moveToNext()) {
+                checkInterrupted();
                 if (messages.isNull(idIndex)) continue;
                 String ref = String.valueOf(messages.getLong(idIndex));
                 MmsMetadata metadata = new MmsMetadata(ref);
@@ -428,6 +447,7 @@ public final class ArchiveFormat {
         try (Cursor cursor = context.getContentResolver().query(uri, null, null, null, "seq ASC")) {
             if (cursor == null) throw new IOException("MMS parts provider unavailable");
             while (cursor.moveToNext()) {
+                checkInterrupted();
                 metadata.addChild(ref);
                 json.beginObject();
                 json.name("messageRef").value(ref);
@@ -469,6 +489,7 @@ public final class ArchiveFormat {
         try (Cursor cursor = context.getContentResolver().query(uri, null, null, null, null)) {
             if (cursor == null) throw new IOException("MMS address provider unavailable");
             while (cursor.moveToNext()) {
+                checkInterrupted();
                 metadata.addChild(ref);
                 json.beginObject();
                 json.name("messageRef").value(ref);
@@ -518,12 +539,18 @@ public final class ArchiveFormat {
         File stage = null;
         boolean sourceClosed = false;
         try {
-            stage = File.createTempFile("libresmsbackup-part-", ".tmp", context.getCacheDir());
+            try {
+                stage = File.createTempFile("libresmsbackup-part-", ".tmp", context.getCacheDir());
+            } catch (IOException failure) {
+                throw StorageFailure.classify(true, failure);
+            }
             try (FileInputStream staged = new FileInputStream(stage)) {
                 boolean complete;
                 try (FileOutputStream output = new FileOutputStream(stage)) {
                     if (!stage.delete()) throw new IOException("cannot unlink backup attachment stage");
                     complete = stageProviderData(source, output);
+                } catch (IOException failure) {
+                    throw StorageFailure.classify(true, failure);
                 }
                 sourceClosed = true;
                 try { source.close(); } catch (IOException unavailable) { return false; }
@@ -544,6 +571,7 @@ public final class ArchiveFormat {
         int remaining = MAX_ATTACHMENT_BYTES;
         try {
             while (true) {
+                checkInterrupted();
                 int count;
                 try {
                     count = input.read(buffer, 0, Math.min(buffer.length, remaining + 1));
@@ -575,6 +603,7 @@ public final class ArchiveFormat {
         int count = 0;
         json.name("chats").beginArray();
         if (chats != null) while (chats.moveToNext()) {
+            checkInterrupted();
             json.beginObject();
             json.name("row"); writeCursorRow(json, chats, null);
             json.endObject();
@@ -586,6 +615,7 @@ public final class ArchiveFormat {
         if (chats != null) {
             try (Cursor files = queryRcsFiles(context)) {
                 if (files != null) while (files.moveToNext()) {
+                    checkInterrupted();
                     json.beginObject();
                     json.name("row"); writeCursorRow(json, files, null);
                     int id = files.getColumnIndex("_id");
@@ -614,14 +644,68 @@ public final class ArchiveFormat {
         return value > 9_999_999_999L ? value : value * 1000L;
     }
 
-    private static void copyFileToUri(Context context, File source, Uri destination) throws IOException {
+    private static boolean isPartial(Context context, Uri destination) {
+        if ("file".equals(destination.getScheme())) {
+            String name = destination.getLastPathSegment();
+            return name != null && name.endsWith(".partial");
+        }
+        // SAF document IDs can be opaque; only trust the provider's display name.
+        try (Cursor cursor = context.getContentResolver().query(destination,
+                new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+            if (cursor == null || !cursor.moveToFirst()) return false;
+            int index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME);
+            String name = index < 0 ? null : cursor.getString(index);
+            return name != null && name.endsWith(".partial");
+        } catch (SecurityException | IllegalArgumentException | UnsupportedOperationException unavailable) {
+            return false;
+        }
+    }
+
+    private static void checkInterrupted() throws InterruptedIOException {
+        if (Thread.currentThread().isInterrupted()) throw new InterruptedIOException("backup interrupted");
+    }
+
+    private static OutputStream openDestination(Context context, Uri destination,
+            BackupProgressListener listener) throws IOException {
+        checkInterrupted();
+        OutputStream output = context.getContentResolver().openOutputStream(destination, "wt");
+        if (output == null) throw new IOException("cannot open destination");
+        return new OutputStream() {
+            private long written;
+            private long reported;
+
+            @Override public void write(int value) throws IOException {
+                write(new byte[]{(byte) value}, 0, 1);
+            }
+
+            @Override public void write(byte[] buffer, int offset, int count) throws IOException {
+                checkInterrupted();
+                output.write(buffer, offset, count);
+                written += count;
+                if (listener != null && written - reported >= 1024 * 1024) {
+                    reported = written;
+                    listener.onBytesWritten(written);
+                }
+            }
+
+            @Override public void flush() throws IOException { output.flush(); }
+
+            @Override public void close() throws IOException {
+                output.close();
+                if (listener != null && written > reported) listener.onBytesWritten(written);
+            }
+        };
+    }
+
+    private static void copyFileToUri(Context context, File source, Uri destination,
+            BackupProgressListener listener) throws IOException {
+        byte[] buffer = new byte[32 * 1024];
         try (InputStream input = new FileInputStream(source);
-             OutputStream output = context.getContentResolver().openOutputStream(destination, "wt")) {
-            if (output == null) throw new IOException("cannot open destination");
-            byte[] buffer = new byte[32 * 1024];
+             OutputStream output = openDestination(context, destination, listener)) {
             int count;
             while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
             output.flush();
+        } finally {
             Arrays.fill(buffer, (byte) 0);
         }
     }
@@ -631,7 +715,8 @@ public final class ArchiveFormat {
         private final int total;
         private int exported;
 
-        ExportProgress(BackupProgressListener listener, Cursor sms, Cursor calls, Cursor mms, Cursor chats) {
+        ExportProgress(BackupProgressListener listener, Cursor sms, Cursor calls, Cursor mms, Cursor chats)
+                throws InterruptedIOException {
             this.listener = listener;
             total = Math.toIntExact((long) rowCount(sms) + rowCount(calls) + rowCount(chats) + mmsCount(mms));
             listener.onProgress(0, total);
@@ -645,7 +730,7 @@ public final class ArchiveFormat {
             return cursor == null ? 0 : cursor.getCount();
         }
 
-        private static int mmsCount(Cursor cursor) {
+        private static int mmsCount(Cursor cursor) throws InterruptedIOException {
             if (cursor == null) return 0;
             int idIndex = cursor.getColumnIndex("_id");
             if (idIndex < 0) return 0;
@@ -654,6 +739,7 @@ public final class ArchiveFormat {
             // Android can page subsequent CursorWindows without keeping all rows in memory.
             int count = 0;
             while (cursor.moveToNext()) {
+                checkInterrupted();
                 if (!cursor.isNull(idIndex)) count++;
             }
             cursor.moveToPosition(-1);

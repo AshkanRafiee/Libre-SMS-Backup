@@ -20,6 +20,7 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileNotFoundException;
 import java.io.IOException;
+import java.io.InterruptedIOException;
 import java.io.RandomAccessFile;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -304,14 +305,61 @@ public class ArchiveWriteLimitsTest extends TestCase {
         }
     }
 
+    public void testPartialStreamsBeforeExportCompletesAndReportsDestinationBytes() throws Exception {
+        if (context == null) return;
+        provider.sms = row(new String[]{"body"}, repeated('a', 2 * 1024 * 1024));
+        Context noCache = new ContextWrapper(context) {
+            @Override public File getCacheDir() { throw new AssertionError("unexpected archive stage"); }
+        };
+        List<Long> bytes = new ArrayList<>();
+        ArchiveFormat.create(noCache, DESTINATION, null, false, true, false, false,
+                new ArchiveFormat.BackupProgressListener() {
+                    @Override public void onProgress(int exported, int total) {
+                        if (exported == 1) assertTrue(provider.archive.length() >= 1024 * 1024);
+                    }
+                    @Override public void onBytesWritten(long written) { bytes.add(written); }
+                });
+        assertTrue(bytes.size() >= 2 && bytes.size() <= 3);
+        assertEquals(provider.archive.length(), bytes.get(bytes.size() - 1).longValue());
+        assertEquals(1, inspectSmsCount());
+    }
+
+    public void testInterruptedPartialFailsEvenAfterLastRecord() throws Exception {
+        if (context == null) return;
+        provider.sms = row(new String[]{"body"}, "last message");
+        char[] password = "fixture-pass".toCharArray();
+        try {
+            ArchiveFormat.create(context, DESTINATION, password, true, true, false, false,
+                    (exported, total) -> { if (exported == 1) Thread.currentThread().interrupt(); });
+            fail("interrupted backup returned success");
+        } catch (InterruptedIOException expected) {
+            assertTrue(Thread.currentThread().isInterrupted());
+        } finally {
+            Thread.interrupted();
+        }
+        assertTrue(provider.sms.isClosed());
+        assertTrue(Arrays.equals(new char[password.length], password));
+    }
+
+    public void testPartialDestinationWriteFailurePropagates() throws Exception {
+        if (context == null) return;
+        provider.readOnly = true;
+        provider.sms = row(new String[]{"body"}, "message");
+        try {
+            create();
+            fail("failed destination write returned success");
+        } catch (IOException expected) {
+            assertTrue(provider.sms.isClosed());
+            assertEquals(0L, provider.archive.length());
+        }
+    }
+
     public void testBackupProgressDoesNotAdvanceForFailedRecordOrPublishPartialArchive() throws Exception {
         if (context == null) return;
         MatrixCursor messages = new MatrixCursor(new String[]{"body"});
-        messages.addRow(new Object[]{"Valid SMS message"});
+        messages.addRow(new Object[]{repeated('a', 64 * 1024)});
         messages.addRow(new Object[]{repeated('a', TOKEN_BYTES)});
         provider.sms = messages;
-        byte[] original = {1, 2, 3};
-        Files.write(provider.archive.toPath(), original);
         List<String> progress = new ArrayList<>();
         try {
             ArchiveFormat.create(context, DESTINATION, null, false, true, false, false,
@@ -322,7 +370,8 @@ public class ArchiveWriteLimitsTest extends TestCase {
         }
         assertEquals(Arrays.asList("0/2", "1/2"), progress);
         assertTrue(messages.isClosed());
-        assertTrue(Arrays.equals(original, Files.readAllBytes(provider.archive.toPath())));
+        assertTrue(provider.archive.length() > 0);
+        assertEquals(0, provider.inserts);
     }
 
     private ArchiveFormat.BackupSummary create() throws Exception {
@@ -358,6 +407,7 @@ public class ArchiveWriteLimitsTest extends TestCase {
     }
 
     private void assertRejected(String message) throws Exception {
+        provider.partial = false;
         byte[] original = {1, 2, 3};
         Files.write(provider.archive.toPath(), original);
         try {
@@ -396,6 +446,8 @@ public class ArchiveWriteLimitsTest extends TestCase {
 
     private static final class TestProvider extends ContentProvider {
         File archive;
+        boolean partial = true;
+        boolean readOnly;
         File attachment;
         final List<String> queries = new ArrayList<>();
         Cursor sms;
@@ -413,6 +465,7 @@ public class ArchiveWriteLimitsTest extends TestCase {
 
         @Override public Cursor query(Uri uri, String[] projection, String selection, String[] args,
                 String order) {
+            if (DESTINATION.equals(uri)) return row(projection, partial ? "backup.lsb.partial" : "backup.lsb");
             queries.add(uri.toString());
             switch (uri.toString()) {
                 case "content://sms": return sms == null ? new MatrixCursor(new String[]{"body"}) : sms;
@@ -442,7 +495,8 @@ public class ArchiveWriteLimitsTest extends TestCase {
         }
 
         @Override public ParcelFileDescriptor openFile(Uri uri, String mode) throws FileNotFoundException {
-            if (DESTINATION.equals(uri)) return ParcelFileDescriptor.open(archive, ParcelFileDescriptor.parseMode(mode));
+            if (DESTINATION.equals(uri)) return ParcelFileDescriptor.open(archive,
+                    readOnly ? ParcelFileDescriptor.MODE_READ_ONLY : ParcelFileDescriptor.parseMode(mode));
             if ("content://mms/part/1".equals(uri.toString()) && attachment != null)
                 return ParcelFileDescriptor.open(attachment, ParcelFileDescriptor.MODE_READ_ONLY);
             throw new FileNotFoundException();
