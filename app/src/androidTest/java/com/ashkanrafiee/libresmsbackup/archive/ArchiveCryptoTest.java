@@ -1,9 +1,13 @@
 package com.ashkanrafiee.libresmsbackup.archive;
 
 import java.nio.charset.StandardCharsets;
+import java.nio.ByteBuffer;
 import java.util.Arrays;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.FilterInputStream;
+import java.io.FilterOutputStream;
+import java.io.InterruptedIOException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -55,7 +59,7 @@ public class ArchiveCryptoTest extends TestCase {
     }
 
     public void testCurrentEncryptedWriterRoundTripsThroughShortReads() throws Exception {
-        byte[] original = new byte[96 * 1024];
+        byte[] original = new byte[2 * ChunkedGcm.CHUNK_BYTES + 19];
         new java.util.Random(42).nextBytes(original);
         char[] password = "round trip test password".toCharArray();
         ByteArrayOutputStream destination = new ByteArrayOutputStream();
@@ -65,12 +69,153 @@ public class ArchiveCryptoTest extends TestCase {
         }
         ByteArrayInputStream source = new ByteArrayInputStream(destination.toByteArray()) {
             @Override public synchronized int read(byte[] bytes, int offset, int length) {
-                return super.read(bytes, offset, Math.min(length, 111));
+                return super.read(bytes, offset, Math.min(length, pos < 32 ? 1 : 111));
             }
         };
         ByteArrayOutputStream recovered = new ByteArrayOutputStream();
         assertTrue(ArchiveCrypto.stagePayload(source, recovered, password));
         assertTrue(Arrays.equals(original, recovered.toByteArray()));
+    }
+
+    public void testV3AuthenticatesFrameContentsOrderAndEnd() throws Exception {
+        char[] password = "frame test password".toCharArray();
+        ByteArrayOutputStream destination = new ByteArrayOutputStream();
+        byte[] chunk = new byte[ChunkedGcm.CHUNK_BYTES];
+        int first, second, end;
+        // Capture boundaries from the streaming writer without duplicating its framing logic.
+        try (OutputStream output = ArchiveCrypto.openEncrypted(destination, null, password)) {
+            first = destination.size();
+            output.write(chunk);
+            second = destination.size();
+            Arrays.fill(chunk, (byte) 42);
+            output.write(chunk);
+            end = destination.size();
+        }
+        byte[] archive = destination.toByteArray();
+        assertEquals("LSMBK003", new String(archive, 0, 8, StandardCharsets.US_ASCII));
+        assertEquals(3, archive[8]);
+        assertTrue(ArchiveCrypto.requiresPassword(new ByteArrayInputStream(archive)));
+        assertTrue(second > first && end > second && archive.length > end);
+        assertEquals(2 * chunk.length, ArchiveCrypto.decryptForTest(archive, password).length);
+
+        byte[] header = Arrays.copyOf(archive, first);
+        byte[] a = Arrays.copyOfRange(archive, first, second);
+        byte[] b = Arrays.copyOfRange(archive, second, end);
+        byte[] marker = Arrays.copyOfRange(archive, end, archive.length);
+        assertEquals(4 + chunk.length + 16, a.length);
+        assertEquals(chunk.length, ByteBuffer.wrap(a).getInt());
+        assertEquals(4 + 16, marker.length);
+        assertEquals(0, ByteBuffer.wrap(marker).getInt());
+        assertRejected("missing frame", true, password, header, a, marker);
+        assertRejected("duplicate frame", true, password, header, a, a, b, marker);
+        assertRejected("swapped frames", true, password, header, b, a, marker);
+        assertRejected("missing end", false, password, header, a, b);
+        assertRejected("duplicate end", false, password, archive, marker);
+        assertRejected("truncated end", false, password, Arrays.copyOf(archive, archive.length - 1));
+        assertRejected("wrong password", true, "different password".toCharArray(), archive);
+        byte[] badLength = a.clone();
+        ByteBuffer.wrap(badLength).putInt(Integer.MAX_VALUE);
+        assertRejected("oversized frame", false, password, header, badLength, b, marker);
+        ByteBuffer.wrap(badLength).putInt(-1);
+        assertRejected("negative frame", false, password, header, badLength, b, marker);
+
+        archive[first + a.length / 2] ^= 1;
+        ByteArrayOutputStream stage = new ByteArrayOutputStream();
+        try {
+            ArchiveCrypto.stagePayload(new ByteArrayInputStream(archive), stage, password);
+            fail("modified ciphertext must fail");
+        } catch (IOException expected) {
+            assertTrue(ArchiveCrypto.isAuthenticationFailure(expected));
+            assertEquals("unauthenticated frame reached stage", 0, stage.size());
+        }
+    }
+
+    private static void assertRejected(String reason, boolean badTag, char[] password, byte[]... pieces)
+            throws Exception {
+        ByteArrayOutputStream archive = new ByteArrayOutputStream();
+        for (byte[] piece : pieces) archive.write(piece);
+        try {
+            ArchiveCrypto.decryptForTest(archive.toByteArray(), password);
+            fail(reason);
+        } catch (IOException expected) {
+            if (badTag) assertTrue(reason, ArchiveCrypto.isAuthenticationFailure(expected));
+        }
+    }
+
+    public void testV3EmptyPayloadRequiresAuthenticatedEnd() throws Exception {
+        char[] password = "empty archive test".toCharArray();
+        ByteArrayOutputStream destination = new ByteArrayOutputStream();
+        OutputStream output = ArchiveCrypto.openEncrypted(destination, null, password);
+        int headerSize = destination.size();
+        output.close();
+        byte[] archive = destination.toByteArray();
+        assertEquals(headerSize + 4 + 16, archive.length);
+        assertEquals(0, ArchiveCrypto.decryptForTest(archive, password).length);
+        archive[archive.length - 1] ^= 1;
+        assertRejected("tampered empty archive", true, password, archive);
+    }
+
+    public void testV3InterruptedWriteCannotSealPartialBackupOnClose() throws Exception {
+        char[] password = "writer interruption test".toCharArray();
+        ByteArrayOutputStream destination = new ByteArrayOutputStream();
+        boolean[] interrupt = {false};
+        OutputStream sink = new FilterOutputStream(destination) {
+            @Override public void write(int value) throws IOException {
+                if (interrupt[0]) throw new InterruptedIOException();
+                out.write(value);
+            }
+
+            @Override public void write(byte[] bytes, int offset, int length) throws IOException {
+                if (interrupt[0]) throw new InterruptedIOException();
+                out.write(bytes, offset, length);
+            }
+        };
+        int before;
+        try (OutputStream output = ArchiveCrypto.openEncrypted(sink, null, password)) {
+            byte[] chunk = new byte[ChunkedGcm.CHUNK_BYTES];
+            output.write(chunk);
+            before = destination.size();
+            interrupt[0] = true;
+            try {
+                output.write(chunk);
+                fail("interruption must reach the caller");
+            } catch (InterruptedIOException expected) {
+                interrupt[0] = false; // Cleanup could now mistakenly retry or seal the prefix.
+            }
+        }
+        assertEquals(before, destination.size());
+        assertRejected("interrupted writer", false, password, destination.toByteArray());
+    }
+
+    public void testV3InterruptedFrameReadIsNotAcceptedAsEof() throws Exception {
+        char[] password = "interruption test password".toCharArray();
+        ByteArrayOutputStream destination = new ByteArrayOutputStream();
+        try (OutputStream output = ArchiveCrypto.openEncrypted(destination, null, password)) {
+            output.write(new byte[ChunkedGcm.CHUNK_BYTES]);
+        }
+        InputStream interrupted = new FilterInputStream(new ByteArrayInputStream(destination.toByteArray())) {
+            int remaining = destination.size() / 2;
+
+            @Override public int read() throws IOException {
+                if (remaining == 0) throw new InterruptedIOException();
+                remaining--;
+                return super.read();
+            }
+
+            @Override public int read(byte[] bytes, int offset, int length) throws IOException {
+                if (remaining == 0) throw new InterruptedIOException();
+                int count = super.read(bytes, offset, Math.min(length, remaining));
+                remaining -= count;
+                return count;
+            }
+        };
+        ByteArrayOutputStream stage = new ByteArrayOutputStream();
+        try {
+            ArchiveCrypto.stagePayload(interrupted, stage, password);
+            fail("interrupted frame must not be accepted");
+        } catch (InterruptedIOException expected) {
+            assertEquals(0, stage.size());
+        }
     }
 
     public void testTruncatedAndExtendedLegacyPayloadsFailAuthentication() throws Exception {
