@@ -30,6 +30,8 @@ import javax.crypto.spec.SecretKeySpec;
 public final class ArchiveCrypto {
     static final byte[] MAGIC = "LSMBK002".getBytes(StandardCharsets.US_ASCII);
     static final int FORMAT_VERSION = 2;
+    static final byte[] CHUNKED_MAGIC = "LSMBK003".getBytes(StandardCharsets.US_ASCII);
+    static final int CHUNKED_VERSION = 3;
     // Higher desktop-oriented work factors make an empty backup take many
     // seconds on common Android hardware. Keep this mobile-tuned value in
     // every archive header so it can be reviewed in a future format revision.
@@ -70,7 +72,7 @@ public final class ArchiveCrypto {
         try {
             JSONObject json = new JSONObject()
                     .put("format", "LSMBK")
-                    .put("version", FORMAT_VERSION)
+                    .put("version", encrypted ? CHUNKED_VERSION : FORMAT_VERSION)
                     .put("createdAt", System.currentTimeMillis())
                     .put("appVersion", appVersion(context))
                     .put("appVersionCode", appVersionCode(context));
@@ -85,6 +87,7 @@ public final class ArchiveCrypto {
                                 .put("keyBits", KEY_BITS))
                         .put("cipher", new JSONObject()
                                 .put("algorithm", "AES/GCM/NoPadding")
+                                .put("chunkBytes", ChunkedGcm.CHUNK_BYTES)
                                 .put("iv", Base64.encodeToString(iv, Base64.NO_WRAP))
                                 .put("tagBits", TAG_BITS));
             } else {
@@ -92,18 +95,13 @@ public final class ArchiveCrypto {
             }
             header = json.toString().getBytes(StandardCharsets.UTF_8);
             if (header.length > MAX_HEADER_BYTES) throw new IOException("archive header too large");
-            destination.write(MAGIC);
-            destination.write(FORMAT_VERSION);
+            destination.write(encrypted ? CHUNKED_MAGIC : MAGIC);
+            destination.write(encrypted ? CHUNKED_VERSION : FORMAT_VERSION);
             writeInt(destination, header.length);
             destination.write(header);
             if (!encrypted) return PayloadLimit.write(destination, PayloadLimit.bytes(false), false);
             keyBytes = deriveKey(password, salt, PBKDF2_ITERATIONS, KEY_BITS);
-            Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
-            cipher.init(Cipher.ENCRYPT_MODE, new SecretKeySpec(keyBytes, "AES"),
-                    new GCMParameterSpec(TAG_BITS, iv));
-            cipher.updateAAD(header);
-
-            return PayloadLimit.write(encryptingStream(destination, cipher), PayloadLimit.bytes(true), true);
+            return new ChunkedGcm(new SecretKeySpec(keyBytes, "AES"), iv, header).writer(destination);
         } catch (GeneralSecurityException | org.json.JSONException | RuntimeException e) {
             throw new IOException("Unable to initialize archive encryption", e);
         } finally {
@@ -117,15 +115,18 @@ public final class ArchiveCrypto {
     // Only write to a private stage. No caller may read it before this returns successfully.
     static boolean stagePayload(InputStream source, OutputStream stage, char[] password) throws IOException {
         DataInputStream input = new DataInputStream(source);
+        int version = readVersion(input);
         byte[] header = readHeader(input);
         try {
-            JSONObject json = parseHeader(header);
+            JSONObject json = parseHeader(header, version);
             if (!isEncrypted(json)) {
                 copyPayload(input, stage, null, PayloadLimit.bytes(false), false);
                 return false;
             }
             JSONObject kdf = json.getJSONObject("kdf");
             JSONObject cipherJson = json.getJSONObject("cipher");
+            if (version == CHUNKED_VERSION && cipherJson.getInt("chunkBytes") != ChunkedGcm.CHUNK_BYTES)
+                throw new IOException("unsupported archive chunk size");
             if (!"PBKDF2WithHmacSHA256".equals(kdf.getString("algorithm"))
                     || !"AES/GCM/NoPadding".equals(cipherJson.getString("algorithm"))
                     || kdf.getInt("keyBits") != KEY_BITS
@@ -142,6 +143,10 @@ public final class ArchiveCrypto {
             byte[] keyBytes = deriveKey(password, salt, iterations, KEY_BITS);
             try {
                 SecretKeySpec key = new SecretKeySpec(keyBytes, "AES");
+                if (version == CHUNKED_VERSION) {
+                    new ChunkedGcm(key, iv, header).read(input, stage);
+                    return true;
+                }
                 GCMParameterSpec gcm = new GCMParameterSpec(TAG_BITS, iv);
                 Cipher cipher;
                 boolean streaming;
@@ -170,35 +175,6 @@ public final class ArchiveCrypto {
         } finally {
             Arrays.fill(header, (byte) 0);
         }
-    }
-
-    // Finalization and the final write must both succeed before a backup is published.
-    private static OutputStream encryptingStream(OutputStream destination, Cipher cipher) {
-        return new OutputStream() {
-            private boolean closed;
-
-            @Override public void write(int value) throws IOException {
-                write(new byte[]{(byte) value}, 0, 1);
-            }
-
-            @Override public void write(byte[] bytes, int offset, int length) throws IOException {
-                if (closed) throw new IOException("encrypted output is closed");
-                byte[] encrypted = cipher.update(bytes, offset, length);
-                if (encrypted != null) destination.write(encrypted);
-            }
-
-            @Override public void flush() throws IOException { destination.flush(); }
-
-            @Override public void close() throws IOException {
-                if (closed) return;
-                closed = true;
-                try (OutputStream output = destination) {
-                    output.write(cipher.doFinal());
-                } catch (GeneralSecurityException error) {
-                    throw new IOException("could not finish archive encryption", error);
-                }
-            }
-        };
     }
 
     private static void copyPayload(InputStream source, OutputStream stage, Cipher cipher,
@@ -242,9 +218,11 @@ public final class ArchiveCrypto {
     /** Reads only the bounded container header so the UI can avoid asking for a password on plaintext archives. */
     public static boolean requiresPassword(InputStream source) throws IOException {
         if (source == null) throw new IllegalArgumentException();
-        byte[] header = readHeader(new DataInputStream(source));
+        DataInputStream input = new DataInputStream(source);
+        int version = readVersion(input);
+        byte[] header = readHeader(input);
         try {
-            return isEncrypted(parseHeader(header));
+            return isEncrypted(parseHeader(header, version));
         } catch (org.json.JSONException | RuntimeException e) {
             throw new IOException("invalid archive header", e);
         } finally {
@@ -252,11 +230,16 @@ public final class ArchiveCrypto {
         }
     }
 
-    private static byte[] readHeader(DataInputStream input) throws IOException {
+    private static int readVersion(DataInputStream input) throws IOException {
         byte[] magic = new byte[MAGIC.length];
         input.readFully(magic);
-        if (!Arrays.equals(MAGIC, magic)) throw new IOException("unsupported archive");
-        if (input.readUnsignedByte() != FORMAT_VERSION) throw new IOException("unsupported archive version");
+        int version = input.readUnsignedByte();
+        if (version == FORMAT_VERSION && Arrays.equals(MAGIC, magic)) return version;
+        if (version == CHUNKED_VERSION && Arrays.equals(CHUNKED_MAGIC, magic)) return version;
+        throw new IOException("unsupported archive version");
+    }
+
+    private static byte[] readHeader(DataInputStream input) throws IOException {
         int length = input.readInt();
         if (length < 2 || length > MAX_HEADER_BYTES) throw new IOException("invalid archive header");
         byte[] header = new byte[length];
@@ -264,9 +247,10 @@ public final class ArchiveCrypto {
         return header;
     }
 
-    private static JSONObject parseHeader(byte[] header) throws IOException, org.json.JSONException {
+    private static JSONObject parseHeader(byte[] header, int version) throws IOException, org.json.JSONException {
         JSONObject json = new JSONObject(new String(header, StandardCharsets.UTF_8));
-        if (!"LSMBK".equals(json.optString("format")) || json.optInt("version", -1) != FORMAT_VERSION)
+        if (!"LSMBK".equals(json.optString("format")) || json.optInt("version", -1) != version
+                || (version == CHUNKED_VERSION && !"password".equals(json.optString("encryption"))))
             throw new IOException("unsupported archive format");
         return json;
     }
