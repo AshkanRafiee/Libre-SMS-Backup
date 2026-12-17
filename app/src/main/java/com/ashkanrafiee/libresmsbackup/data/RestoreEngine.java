@@ -216,7 +216,8 @@ public final class RestoreEngine {
                     summary.callsMaxDate = Math.max(summary.callsMaxDate, date);
                 }
             }
-            if (count < Integer.MAX_VALUE) count++;
+            if (count == Integer.MAX_VALUE) throw new IOException("too many records to restore");
+            count++;
         }
         reader.endArray();
         return count;
@@ -280,7 +281,8 @@ public final class RestoreEngine {
                         else reader.skipValue();
                     }
                     reader.endObject();
-                    if (count < Integer.MAX_VALUE) count++;
+                    if (count == Integer.MAX_VALUE) throw new IOException("too many records to restore");
+                    count++;
                 }
                 reader.endArray();
             } else reader.skipValue();
@@ -327,7 +329,8 @@ public final class RestoreEngine {
                 } else reader.skipValue();
             }
             reader.endObject();
-            if (count < Integer.MAX_VALUE) count++;
+            if (count == Integer.MAX_VALUE) throw new IOException("too many records to restore");
+            count++;
         }
         reader.endArray();
         return count;
