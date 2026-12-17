@@ -11,10 +11,13 @@ import java.io.DataInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.SecureRandom;
 import java.util.Arrays;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import javax.crypto.Cipher;
 import javax.crypto.CipherOutputStream;
@@ -42,6 +45,7 @@ public final class ArchiveCrypto {
     private static final int IV_BYTES = 12;
     private static final int TAG_BITS = 128;
     private static final int MAX_HEADER_BYTES = 64 * 1024;
+    private static final int MAX_HEADER_DEPTH = 8; // Current and legacy writers use at most two.
     private static final SecureRandom RANDOM = new SecureRandom();
 
     private ArchiveCrypto() {}
@@ -248,11 +252,96 @@ public final class ArchiveCrypto {
     }
 
     private static JSONObject parseHeader(byte[] header, int version) throws IOException, org.json.JSONException {
-        JSONObject json = new JSONObject(new String(header, StandardCharsets.UTF_8));
+        String text = StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(header)).toString();
+        new HeaderSyntax(text).validate();
+        JSONObject json = new JSONObject(text);
         if (!"LSMBK".equals(json.optString("format")) || json.optInt("version", -1) != version
                 || (version == CHUNKED_VERSION && !"password".equals(json.optString("encryption"))))
             throw new IOException("unsupported archive format");
         return json;
+    }
+
+    // Android's recursive JSONTokener accepts comments, single quotes and other extensions.
+    // Validate the entire grammar first so those cannot hide nesting from the depth check.
+    private static final class HeaderSyntax {
+        private static final Pattern SCALAR = Pattern.compile(
+                "true|false|null|-?(?:0|[1-9][0-9]*+)(?:\\.[0-9]++)?(?:[eE][+-]?[0-9]++)?");
+        private final String text;
+        private final Matcher scalar;
+        private int pos;
+
+        HeaderSyntax(String text) {
+            this.text = text;
+            scalar = SCALAR.matcher(text);
+        }
+
+        void validate() throws IOException {
+            whitespace();
+            require('{');
+            container(true, 1);
+            whitespace();
+            if (pos != text.length()) throw invalid();
+        }
+
+        private void container(boolean object, int depth) throws IOException {
+            if (depth > MAX_HEADER_DEPTH) throw invalid();
+            char end = object ? '}' : ']';
+            whitespace();
+            if (take(end)) return;
+            do {
+                whitespace();
+                if (object) {
+                    require('"');
+                    stringBody();
+                    whitespace();
+                    require(':');
+                    whitespace();
+                }
+                if (take('{')) container(true, depth + 1);
+                else if (take('[')) container(false, depth + 1);
+                else if (take('"')) stringBody();
+                else {
+                    if (!scalar.region(pos, text.length()).lookingAt()) throw invalid();
+                    pos = scalar.end();
+                }
+                whitespace();
+            } while (take(','));
+            require(end);
+        }
+
+        private void stringBody() throws IOException {
+            while (pos < text.length()) {
+                char c = text.charAt(pos++);
+                if (c == '"') return;
+                if (c < 0x20) throw invalid();
+                if (c != '\\') continue;
+                if (take('u')) {
+                    for (int i = 0; i < 4; i++) {
+                        if (pos == text.length() || "0123456789abcdefABCDEF".indexOf(text.charAt(pos++)) < 0)
+                            throw invalid();
+                    }
+                } else if (pos == text.length() || "\"\\/bfnrt".indexOf(text.charAt(pos++)) < 0) {
+                    throw invalid();
+                }
+            }
+            throw invalid();
+        }
+
+        private void whitespace() {
+            while (pos < text.length() && " \t\r\n".indexOf(text.charAt(pos)) >= 0) pos++;
+        }
+
+        private boolean take(char c) {
+            if (pos == text.length() || text.charAt(pos) != c) return false;
+            pos++;
+            return true;
+        }
+
+        private void require(char c) throws IOException {
+            if (!take(c)) throw invalid();
+        }
+
+        private static IOException invalid() { return new IOException("invalid archive header"); }
     }
 
     private static boolean isEncrypted(JSONObject header) throws IOException {

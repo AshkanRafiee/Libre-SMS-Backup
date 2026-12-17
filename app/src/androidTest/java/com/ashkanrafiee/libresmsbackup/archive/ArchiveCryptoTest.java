@@ -58,6 +58,62 @@ public class ArchiveCryptoTest extends TestCase {
         assertTrue(ArchiveCrypto.requiresPassword(new ByteArrayInputStream(encrypted)));
     }
 
+    public void testHeaderDepthCountsContainersButNotEscapedStringContents() throws Exception {
+        String metadata = "\"quoted: \\\" [[[[[[[[[[{{{{ \\u0022 trailing slash: \\\\\"";
+        for (int version : new int[] {2, 3}) {
+            String prefix = headerPrefix(version) + "\"label\":" + metadata + ",\"extra\":";
+            assertInvalidHeader(containerHeader(version, prefix + "[[[[[[{\"x\":[]}]]]]]]}"));
+            byte[] boundary = containerHeader(version, prefix + "[[[[[[{\"x\":-1.5e+2}]]]]]]} \n");
+            assertEquals(version == 3, ArchiveCrypto.requiresPassword(new ByteArrayInputStream(boundary)));
+
+            StringBuilder deep = new StringBuilder();
+            for (int i = 0; i < 6000; i++) deep.append('[');
+            assertInvalidHeader(containerHeader(version, prefix + deep));
+            for (int i = 0; i < 6000; i++) deep.append(']');
+            assertInvalidHeader(containerHeader(version, prefix + deep + "}"));
+            // A quote inside a lenient comment or single-quoted string can fool a delimiter scan.
+            assertInvalidHeader(containerHeader(version, prefix + "/* \" */" + deep + "}"));
+            assertInvalidHeader(containerHeader(version, prefix + "['\"'," + deep + "]}"));
+        }
+    }
+
+    public void testHeaderRejectsMalformedAndLenientJson() throws Exception {
+        for (int version : new int[] {2, 3}) {
+            for (String tail : new String[] {"'x':true}", "x:1}", "\"x\"=1}", "\"x\":/*comment*/1}",
+                    "\"x\":[1,,2]}", "\"x\":[1}}", "\"x\":01}", "\"x\":\"\\q\"}", "\"x\":\"\\u00gg\"}",
+                    "\"x\":\"raw\nline\"}", "\"x\":\"unfinished}", "\"x\":null} {}"}) {
+                assertInvalidHeader(containerHeader(version, headerPrefix(version) + tail));
+            }
+        }
+    }
+
+    private static String headerPrefix(int version) {
+        return "{\"format\":\"LSMBK\",\"version\":" + version + ",\"encryption\":\""
+                + (version == 2 ? "none" : "password") + "\",";
+    }
+
+    private static byte[] containerHeader(int version, String json) {
+        byte[] bytes = json.getBytes(StandardCharsets.UTF_8);
+        byte[] magic = version == 2 ? ArchiveCrypto.MAGIC : ArchiveCrypto.CHUNKED_MAGIC;
+        return ByteBuffer.allocate(magic.length + 5 + bytes.length).put(magic).put((byte) version)
+                .putInt(bytes.length).put(bytes).array();
+    }
+
+    private static void assertInvalidHeader(byte[] archive) throws Exception {
+        try {
+            ArchiveCrypto.requiresPassword(new ByteArrayInputStream(archive));
+            fail("password probe accepted malformed header");
+        } catch (IOException expected) { }
+        ByteArrayOutputStream stage = new ByteArrayOutputStream();
+        try {
+            ArchiveCrypto.stagePayload(new ByteArrayInputStream(archive), stage, new char[0]);
+            fail("restore accepted malformed header");
+        } catch (IOException expected) {
+            assertEquals("invalid archive header", expected.getMessage());
+            assertEquals(0, stage.size());
+        }
+    }
+
     public void testCurrentEncryptedWriterRoundTripsThroughShortReads() throws Exception {
         byte[] original = new byte[2 * ChunkedGcm.CHUNK_BYTES + 19];
         new java.util.Random(42).nextBytes(original);
