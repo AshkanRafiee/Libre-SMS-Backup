@@ -21,7 +21,9 @@ Keep a copy of your SMS, available MMS, and call history in a folder you choose.
 
 Libre SMS Backup has **no Android internet permission** and does not ask for Contacts access. Back up and restore offline with local storage. If you choose a cloud-backed folder, its provider may sync the files; Libre SMS Backup does not upload them.
 
-**Encryption is optional.** Enable it to protect new archives with AES-256-GCM. Without encryption, anyone with access to the file can read it. Keep the original password: you’ll need it to restore an encrypted archive.
+**Encryption is optional.** Enable it to protect new archives with AES-256-GCM. Without encryption, anyone with access to the file can read it. Keep the original password. To restore a new encrypted backup on another phone, use version 1.2.0 or later. Older backups are still supported.
+
+Large backups save directly to your chosen folder, including on an SD card. Restoring needs free internal storage to check the backup before importing it.
 
 ## What you control
 

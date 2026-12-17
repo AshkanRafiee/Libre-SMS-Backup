@@ -1,0 +1,3 @@
+• Larger backups now save directly to your chosen folder, including on SD cards. New encrypted backups no longer depend on how much memory Android gives the app.
+• You can follow progress and cancel while backing up or checking a backup. Storage errors are clearer.
+• Older backups are still supported. To restore a new encrypted backup on another phone, install version 1.2.0 or later there first.

@@ -29,9 +29,11 @@ Each backup is a versioned Libre SMS Backup archive. An unencrypted `.lsb` can b
 
 Encryption is off by default. Turning it on or off only affects future backups. Keep the original password separately from the archive: a different phone cannot retrieve it for you, and the project cannot recover it. Clearing app data removes the app's settings and saved password but does not remove the archives from your chosen folder.
 
-Very large backups can exceed the app's size limit. The memory available to the app limits creation of password-protected backups and, on some Android versions, also limits restoring them. Restoring a large backup needs free storage for the temporary data used during the check and import. If a backup is too large to create, try backing up messages and call logs separately. If an existing archive is too large to restore, keep the original file.
+Backups are written directly to your selected folder. Some internal space is still needed to process individual attachments. A file ending in `.partial` is unfinished. You can cancel a manual backup before it finishes saving, or cancel the check before importing. If a storage location limits the size of one file, try a different location even if plenty of space is free.
 
-An unencrypted backup can contain up to 2 GiB of backup data. For encrypted backup creation the limit is one quarter of the memory Android allows the app to use, up to 512 MiB. A backup also fails if a single field exceeds 4 MiB once encoded, a record exceeds 8 MiB or 1,024 fields, or an MMS has more than 8 MiB of information apart from its attachment files or more than 4,096 parts and address entries combined. These limits do not cap the total number of messages or calls. If a record exceeds a limit, no new backup is saved.
+New backups can contain up to 32 GiB of encoded data with or without encryption. Attachments take about a third more space in the archive than the original files. A backup also fails if a single field reaches 4 MiB once encoded, a record exceeds 8 MiB or 1,024 fields, or an MMS has more than 8 MiB of information apart from its attachment files or more than 4,096 parts and address entries combined. If a record exceeds a limit, no new backup is saved.
+
+**Use version 1.2.0 or later to restore new encrypted backups.** Older archives are still supported, but large older encrypted files may still be limited by Android’s memory allowance. Keep the original file if it cannot be opened. Restore needs free internal space for a temporary copy of the backup data, the duplicate check and the imported records, even when the file is on an SD card.
 
 ## Restore or move to a new phone
 

@@ -1,6 +1,6 @@
 # Libre SMS Backup privacy policy
 
-**Effective date: 2026-10-18**
+**Effective date: 2026-12-17**
 
 Libre SMS Backup is local-first software. It does not operate an account,
 analytics service, advertising service, cloud backend, or network upload path.
@@ -19,7 +19,7 @@ or archive contents to the project or any third party.
 From the About screen, you may create an issue report. Before sharing, the app
 asks whether to add an optional diagnostic section at the end of the email. That
 section contains only an allow-listed app version, Android version, language,
-device model, ROM/build information, feature state, and sanitized error state.
+device model, ROM/build information, app memory limit, feature state, and sanitized error state.
 It contains no messages, phone numbers, contacts, passwords, archives, storage
 paths, or unique device identifiers. You can
 also choose to share only the report template without diagnostics. Nothing is
@@ -30,6 +30,11 @@ You choose the backup destination through Android's Storage Access Framework.
 That destination may be local storage or a cloud-backed document provider. Any
 syncing, retention, or access provided by that provider is controlled by the
 provider and your Android account, not by Libre SMS Backup.
+
+Backups are written to the selected folder under a temporary name ending in
+`.partial`. A provider may sync these files before completion. If a backup is
+interrupted, a partial file may remain. Like finished backups, these files
+can contain readable messages if encryption is off.
 
 ## Passwords and encryption
 
