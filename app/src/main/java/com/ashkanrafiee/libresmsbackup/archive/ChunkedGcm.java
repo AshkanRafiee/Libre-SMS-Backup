@@ -110,15 +110,16 @@ final class ChunkedGcm {
             private void emit() throws IOException {
                 // Never retry a failed frame or seal a partial archive during cleanup.
                 failed = true;
+                byte[] sealed;
                 try {
-                    byte[] sealed = frame(Cipher.ENCRYPT_MODE, buffer, used);
-                    output.writeInt(used);
-                    output.write(sealed);
-                    used = 0;
-                    failed = false;
+                    sealed = frame(Cipher.ENCRYPT_MODE, buffer, used);
                 } catch (GeneralSecurityException | RuntimeException e) {
                     throw new IOException("could not encrypt archive frame", e);
                 }
+                output.writeInt(used);
+                output.write(sealed);
+                used = 0;
+                failed = false;
             }
 
             @Override public void flush() throws IOException {
