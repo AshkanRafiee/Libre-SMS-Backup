@@ -29,7 +29,7 @@
     <string name="encryption_disable_message">Die nächsten manuellen und geplanten Backups sind ohne Passwort lesbar. Frühere verschlüsselte Backups können weiterhin mit ihrem Passwort wiederhergestellt werden.</string>
     <string name="encryption_disable_action">Deaktivieren</string>
     <string name="encryption_set_password_title">Verschlüsselungspasswort festlegen</string>
-    <string name="encryption_set_password_message">Dieses Passwort schützt manuelle und geplante Backups, wird durch Android Keystore geschützt und niemals als Klartext gespeichert.</string>
+    <string name="encryption_set_password_message">Dieses Passwort schützt manuelle und geplante Backups, wird durch Android Keystore geschützt und niemals als Klartext gespeichert. Zum Wiederherstellen neuer verschlüsselter Backups brauchst du Version 1.2.0 oder höher.</string>
     <string name="encryption_password_missing">Lege zuerst ein Verschlüsselungspasswort fest.</string>
     <string name="schedule_title">Zeitplan</string>
     <string name="schedule_subtitle">Wann geplante Backups ausgeführt werden</string>
@@ -119,8 +119,14 @@
     <string name="restore_preview_error_title">Backup konnte nicht geprüft werden</string>
     <string name="restore_error_archive_too_large">Dieses Backup ist zu groß für die Wiederherstellung. Bewahre die Originaldatei auf. Wenn du das ursprüngliche Gerät noch hast, versuche, Nachrichten und Anruflisten getrennt zu sichern.</string>
     <string name="restore_error_encrypted_too_large">Dieses verschlüsselte Backup ist zu groß, um es auf diesem Gerät wiederherzustellen. Bewahre die Originaldatei auf. Möglicherweise kannst du sie auf einem Gerät öffnen, auf dem der App mehr Arbeitsspeicher zur Verfügung steht.</string>
-    <string name="backup_error_archive_too_large">Das Backup kann nicht abgeschlossen werden, weil es zu groß ist. Versuche, Nachrichten und Anruflisten getrennt zu sichern.</string>
-    <string name="backup_error_encrypted_too_large">Das verschlüsselte Backup ist zu groß für dieses Gerät. Versuche, Nachrichten und Anruflisten getrennt zu sichern.</string>
+    <string name="backup_error_archive_too_large">Die App erlaubt höchstens 32 GiB Daten pro Backup. Versuche, Nachrichten und Anruflisten getrennt zu sichern.</string>
+    <string name="error_internal_space">Schaffe im internen Speicher Platz für temporäre Daten und versuche es erneut.</string>
+    <string name="error_destination_space">Am gewählten Speicherort ist nicht genug Platz für das Backup.</string>
+    <string name="error_destination_size">Der gewählte Speicherort unterstützt keine Dateien dieser Größe. Wähle einen anderen Speicherort für das Backup.</string>
+    <string name="backup_cancelled">Backup abgebrochen. Es wurde kein neues Backup gespeichert.</string>
+    <string name="restore_check_progress">Backup wird geprüft… %1$d MiB gelesen</string>
+    <string name="backup_progress_bytes">%1$d MiB geschrieben</string>
+    <string name="backup_cancelling">Backup wird abgebrochen…</string>
     <string name="error_no_destination">Der ausgewählte Speicherort konnte nicht geöffnet werden.</string>
     <string name="error_no_source">Das ausgewählte Backup konnte nicht geöffnet werden.</string>
     <string name="about_title">Info</string>

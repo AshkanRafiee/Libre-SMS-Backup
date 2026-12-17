@@ -29,7 +29,7 @@
     <string name="encryption_disable_message">Las próximas copias manuales y programadas se podrán leer sin contraseña. Las copias cifradas anteriores seguirán restaurándose con sus contraseñas.</string>
     <string name="encryption_disable_action">Desactivar</string>
     <string name="encryption_set_password_title">Definir contraseña de cifrado</string>
-    <string name="encryption_set_password_message">Esta contraseña protege las copias manuales y programadas, se guarda mediante Android Keystore y nunca se almacena como texto sin cifrar.</string>
+    <string name="encryption_set_password_message">Esta contraseña protege las copias manuales y programadas, se guarda mediante Android Keystore y nunca se almacena como texto sin cifrar. Para restaurar las nuevas copias cifradas se necesita la versión 1.2.0 o posterior.</string>
     <string name="encryption_password_missing">Define primero una contraseña de cifrado.</string>
     <string name="schedule_title">Programación</string>
     <string name="schedule_subtitle">Cuándo se ejecutan las copias programadas</string>
@@ -119,8 +119,14 @@
     <string name="restore_preview_error_title">No se pudo comprobar la copia</string>
     <string name="restore_error_archive_too_large">Esta copia es demasiado grande para restaurarla. Conserva el archivo original. Si aún tienes el dispositivo de origen, prueba a hacer copias de los mensajes y los registros de llamadas por separado.</string>
     <string name="restore_error_encrypted_too_large">Esta copia cifrada es demasiado grande para restaurarla en este dispositivo. Conserva el archivo original. Tal vez puedas abrirlo en un dispositivo que tenga más memoria disponible para la app.</string>
-    <string name="backup_error_archive_too_large">La copia es demasiado grande y no se puede completar. Prueba a hacer copias de los mensajes y los registros de llamadas por separado.</string>
-    <string name="backup_error_encrypted_too_large">La copia cifrada es demasiado grande para este dispositivo. Prueba a hacer copias de los mensajes y los registros de llamadas por separado.</string>
+    <string name="backup_error_archive_too_large">La aplicación admite hasta 32 GiB de datos por copia. Prueba a hacer copias de los mensajes y los registros de llamadas por separado.</string>
+    <string name="error_internal_space">Libera espacio en el almacenamiento interno para los datos temporales y vuelve a intentarlo.</string>
+    <string name="error_destination_space">No hay suficiente espacio libre en la ubicación elegida para la copia.</string>
+    <string name="error_destination_size">La ubicación elegida no admite archivos de este tamaño. Elige otra ubicación para la copia.</string>
+    <string name="backup_cancelled">Copia cancelada. No se guardó ninguna copia nueva.</string>
+    <string name="restore_check_progress">Comprobando la copia… %1$d MiB leídos</string>
+    <string name="backup_progress_bytes">%1$d MiB escritos</string>
+    <string name="backup_cancelling">Cancelando la copia…</string>
     <string name="error_no_destination">No se pudo abrir la ubicación elegida.</string>
     <string name="error_no_source">No se pudo abrir la copia elegida.</string>
     <string name="about_title">Acerca de</string>

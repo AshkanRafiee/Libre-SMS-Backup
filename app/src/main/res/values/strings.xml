@@ -33,7 +33,7 @@
     <string name="encryption_disable_message">The next manual and scheduled backups will be readable without a password. Existing encrypted backups can still be restored with their passwords.</string>
     <string name="encryption_disable_action">Turn off</string>
     <string name="encryption_set_password_title">Set encryption password</string>
-    <string name="encryption_set_password_message">This password protects manual and scheduled backups. It is wrapped by Android Keystore and never stored as plain text.</string>
+    <string name="encryption_set_password_message">This password protects manual and scheduled backups. It is wrapped by Android Keystore and never stored as plain text. Restoring new encrypted backups requires version 1.2.0 or later.</string>
     <string name="encryption_password_missing">Set an encryption password first.</string>
     <string name="backup_unencrypted_title">Create an unencrypted backup?</string>
     <string name="backup_unencrypted_message">This archive will be readable without a password. Enable Encryption first if you want to protect it.</string>
@@ -188,8 +188,14 @@
     <string name="restore_preview_error_title">Could not check backup</string>
     <string name="restore_error_archive_too_large">This backup is too large to restore. Keep the original file. If you still have the source device, try backing up messages and call logs separately.</string>
     <string name="restore_error_encrypted_too_large">This encrypted backup is too large to restore on this device. Keep the original file. You may be able to open it on a device with more memory available to the app.</string>
-    <string name="backup_error_archive_too_large">The backup is too large to finish. Try backing up messages and call logs separately.</string>
-    <string name="backup_error_encrypted_too_large">The encrypted backup is too large for this device. Try backing up messages and call logs separately.</string>
+    <string name="backup_error_archive_too_large">The app limits each backup to 32 GiB of data. Try backing up messages and call logs separately.</string>
+    <string name="error_internal_space">Free up space in internal storage for temporary data and try again.</string>
+    <string name="error_destination_space">There isn’t enough free space in the selected backup location.</string>
+    <string name="error_destination_size">The selected location can’t store a file this large. Choose another backup location.</string>
+    <string name="backup_cancelled">Backup cancelled. No new backup was saved.</string>
+    <string name="restore_check_progress">Checking backup… %1$d MiB read</string>
+    <string name="backup_progress_bytes">%1$d MiB written</string>
+    <string name="backup_cancelling">Cancelling backup…</string>
     <string name="about_title">About</string>
     <string name="about_back">Back</string>
     <string name="about_section_heading">ABOUT THIS APP</string>

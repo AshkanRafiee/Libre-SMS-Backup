@@ -29,7 +29,7 @@
     <string name="encryption_disable_message">پشتیبان‌های دستی و زمان‌بندی‌شده بعدی بدون رمز عبور قابل خواندن خواهند بود. پشتیبان‌های رمزگذاری‌شده قبلی با رمز خود قابل بازیابی هستند.</string>
     <string name="encryption_disable_action">غیرفعال کردن</string>
     <string name="encryption_set_password_title">تعیین رمز عبور رمزگذاری</string>
-    <string name="encryption_set_password_message">این رمز عبور از پشتیبان‌های دستی و زمان‌بندی‌شده محافظت می‌کند، در Android Keystore نگه‌داری می‌شود و هرگز به‌صورت متن ساده ذخیره نمی‌شود.</string>
+    <string name="encryption_set_password_message">این رمز عبور از پشتیبان‌های دستی و زمان‌بندی‌شده محافظت می‌کند، در Android Keystore نگه‌داری می‌شود و هرگز به‌صورت متن ساده ذخیره نمی‌شود. برای بازیابی پشتیبان‌های رمزگذاری‌شدهٔ جدید به نسخهٔ 1.2.0 یا جدیدتر نیاز دارید.</string>
     <string name="encryption_password_missing">ابتدا یک رمز عبور برای رمزگذاری تعیین کنید.</string>
     <string name="schedule_title">زمان‌بندی</string>
     <string name="schedule_subtitle">زمان اجرای پشتیبان‌گیری‌های زمان‌بندی‌شده</string>
@@ -119,8 +119,14 @@
     <string name="restore_preview_error_title">بررسی پشتیبان ممکن نبود</string>
     <string name="restore_error_archive_too_large">این پشتیبان آن‌قدر حجیم است که نمی‌توان آن را بازگرداند. فایل اصلی را نگه دارید. اگر هنوز دستگاه مبدأ را در اختیار دارید، سعی کنید از پیام‌ها و گزارش تماس‌ها جداگانه پشتیبان بگیرید.</string>
     <string name="restore_error_encrypted_too_large">این پشتیبان رمزگذاری‌شده آن‌قدر حجیم است که نمی‌توان آن را در این دستگاه بازگرداند. فایل اصلی را نگه دارید. شاید بتوانید آن را در دستگاهی باز کنید که حافظهٔ بیشتری در اختیار برنامه می‌گذارد.</string>
-    <string name="backup_error_archive_too_large">به دلیل حجم زیاد پشتیبان، پشتیبان‌گیری کامل نمی‌شود. سعی کنید از پیام‌ها و گزارش تماس‌ها جداگانه پشتیبان بگیرید.</string>
-    <string name="backup_error_encrypted_too_large">حجم پشتیبان رمزگذاری‌شده برای این دستگاه بیش از حد زیاد است. سعی کنید از پیام‌ها و گزارش تماس‌ها جداگانه پشتیبان بگیرید.</string>
+    <string name="backup_error_archive_too_large">این برنامه در هر پشتیبان حداکثر 32 GiB داده ذخیره می‌کند. سعی کنید از پیام‌ها و گزارش تماس‌ها جداگانه پشتیبان بگیرید.</string>
+    <string name="error_internal_space">برای داده‌های موقت در حافظهٔ داخلی فضا آزاد کنید و دوباره تلاش کنید.</string>
+    <string name="error_destination_space">در محل انتخاب‌شده برای پشتیبان‌گیری فضای خالی کافی وجود ندارد.</string>
+    <string name="error_destination_size">ذخیرهٔ فایلی با این حجم در محل انتخاب‌شده ممکن نیست. محل دیگری برای پشتیبان‌گیری انتخاب کنید.</string>
+    <string name="backup_cancelled">پشتیبان‌گیری لغو شد. پشتیبان جدیدی ذخیره نشد.</string>
+    <string name="restore_check_progress">در حال بررسی پشتیبان… %1$d MiB خوانده شد</string>
+    <string name="backup_progress_bytes">%1$d MiB نوشته شد</string>
+    <string name="backup_cancelling">در حال لغو پشتیبان‌گیری…</string>
     <string name="error_no_destination">محل انتخاب‌شده باز نشد.</string>
     <string name="error_no_source">پشتیبان انتخاب‌شده باز نشد.</string>
     <string name="about_title">درباره</string>

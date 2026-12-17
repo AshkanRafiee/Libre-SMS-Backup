@@ -29,7 +29,7 @@
     <string name="encryption_disable_message">Les prochaines sauvegardes manuelles et planifiées seront lisibles sans mot de passe. Les sauvegardes chiffrées précédentes restent restaurables avec leur mot de passe.</string>
     <string name="encryption_disable_action">Désactiver</string>
     <string name="encryption_set_password_title">Définir le mot de passe de chiffrement</string>
-    <string name="encryption_set_password_message">Ce mot de passe protège les sauvegardes manuelles et planifiées. Il est protégé par Android Keystore et n’est jamais stocké en clair.</string>
+    <string name="encryption_set_password_message">Ce mot de passe protège les sauvegardes manuelles et planifiées. Il est protégé par Android Keystore et n’est jamais stocké en clair. La restauration des nouvelles sauvegardes chiffrées nécessite la version 1.2.0 ou ultérieure.</string>
     <string name="encryption_password_missing">Définissez d’abord un mot de passe de chiffrement.</string>
     <string name="schedule_title">Planification</string>
     <string name="schedule_subtitle">Quand les sauvegardes planifiées s’exécutent</string>
@@ -119,8 +119,14 @@
     <string name="restore_preview_error_title">Impossible de vérifier la sauvegarde</string>
     <string name="restore_error_archive_too_large">Cette sauvegarde est trop volumineuse pour être restaurée. Conservez le fichier d’origine. Si vous avez encore l’appareil d’origine, essayez de sauvegarder séparément les messages et les journaux d’appels.</string>
     <string name="restore_error_encrypted_too_large">Cette sauvegarde chiffrée est trop volumineuse pour être restaurée sur cet appareil. Conservez le fichier d’origine. Vous pourrez peut-être l’ouvrir sur un appareil où l’application dispose de plus de mémoire.</string>
-    <string name="backup_error_archive_too_large">La sauvegarde est trop volumineuse pour être menée à terme. Essayez de sauvegarder séparément les messages et les journaux d’appels.</string>
-    <string name="backup_error_encrypted_too_large">La sauvegarde chiffrée est trop volumineuse pour cet appareil. Essayez de sauvegarder séparément les messages et les journaux d’appels.</string>
+    <string name="backup_error_archive_too_large">L’application limite chaque sauvegarde à 32 Gio de données. Essayez de sauvegarder séparément les messages et les journaux d’appels.</string>
+    <string name="error_internal_space">Libérez de l’espace sur le stockage interne pour les données temporaires, puis réessayez.</string>
+    <string name="error_destination_space">L’espace libre à l’emplacement choisi pour la sauvegarde est insuffisant.</string>
+    <string name="error_destination_size">L’emplacement choisi n’accepte pas les fichiers de cette taille. Choisissez un autre emplacement pour la sauvegarde.</string>
+    <string name="backup_cancelled">Sauvegarde annulée. Aucune nouvelle sauvegarde n’a été enregistrée.</string>
+    <string name="restore_check_progress">Vérification de la sauvegarde… %1$d Mio lus</string>
+    <string name="backup_progress_bytes">%1$d Mio écrits</string>
+    <string name="backup_cancelling">Annulation de la sauvegarde…</string>
     <string name="error_no_destination">Impossible d’ouvrir l’emplacement choisi.</string>
     <string name="error_no_source">Impossible d’ouvrir la sauvegarde choisie.</string>
     <string name="about_title">À propos</string>

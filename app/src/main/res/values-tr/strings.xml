@@ -29,7 +29,7 @@
     <string name="encryption_disable_message">Sonraki manuel ve zamanlanmış yedekler parola olmadan okunabilir. Önceki şifreli yedekler kendi parolalarıyla geri yüklenebilir.</string>
     <string name="encryption_disable_action">Kapat</string>
     <string name="encryption_set_password_title">Şifreleme parolası belirle</string>
-    <string name="encryption_set_password_message">Bu parola manuel ve zamanlanmış yedekleri korur, Android Keystore ile korunur ve düz metin olarak saklanmaz.</string>
+    <string name="encryption_set_password_message">Bu parola manuel ve zamanlanmış yedekleri korur, Android Keystore ile korunur ve düz metin olarak saklanmaz. Yeni şifrelenmiş yedekleri geri yüklemek için 1.2.0 veya daha yeni bir sürüm gerekir.</string>
     <string name="encryption_password_missing">Önce bir şifreleme parolası belirleyin.</string>
     <string name="schedule_title">Zamanlama</string>
     <string name="schedule_subtitle">Zamanlanmış yedeklemelerin çalışacağı zaman</string>
@@ -123,8 +123,14 @@
     <string name="restore_preview_error_title">Yedek denetlenemedi</string>
     <string name="restore_error_archive_too_large">Bu yedek geri yüklenemeyecek kadar büyük. Orijinal dosyayı saklayın. Kaynak cihaz hâlâ elinizdeyse mesajları ve arama kayıtlarını ayrı ayrı yedeklemeyi deneyin.</string>
     <string name="restore_error_encrypted_too_large">Bu şifrelenmiş yedek, bu cihazda geri yüklenemeyecek kadar büyük. Orijinal dosyayı saklayın. Uygulamaya daha fazla bellek ayırabilen bir cihazda dosyayı açabilirsiniz.</string>
-    <string name="backup_error_archive_too_large">Yedek çok büyük olduğu için yedekleme tamamlanamadı. Mesajları ve arama kayıtlarını ayrı ayrı yedeklemeyi deneyin.</string>
-    <string name="backup_error_encrypted_too_large">Şifrelenmiş yedek bu cihaz için çok büyük. Mesajları ve arama kayıtlarını ayrı ayrı yedeklemeyi deneyin.</string>
+    <string name="backup_error_archive_too_large">Uygulama her yedekte en fazla 32 GiB veriye izin verir. Mesajları ve arama kayıtlarını ayrı ayrı yedeklemeyi deneyin.</string>
+    <string name="error_internal_space">Geçici veriler için dahili depolamada yer açıp tekrar deneyin.</string>
+    <string name="error_destination_space">Seçilen yedekleme konumunda yeterli boş alan yok.</string>
+    <string name="error_destination_size">Seçilen konum bu büyüklükteki dosyaları desteklemiyor. Başka bir yedekleme konumu seçin.</string>
+    <string name="backup_cancelled">Yedekleme iptal edildi. Yeni bir yedek kaydedilmedi.</string>
+    <string name="restore_check_progress">Yedek kontrol ediliyor… %1$d MiB okundu</string>
+    <string name="backup_progress_bytes">%1$d MiB yazıldı</string>
+    <string name="backup_cancelling">Yedekleme iptal ediliyor…</string>
     <string name="error_no_destination">Seçilen konum açılamadı.</string>
     <string name="error_no_source">Seçilen yedek açılamadı.</string>
     <string name="about_title">Hakkında</string>

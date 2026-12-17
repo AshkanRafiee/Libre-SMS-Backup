@@ -29,7 +29,7 @@
     <string name="encryption_disable_message">ستكون النسخ اليدوية والمجدولة التالية قابلة للقراءة دون كلمة مرور. يمكن استعادة النسخ المشفّرة السابقة باستخدام كلمات مرورها.</string>
     <string name="encryption_disable_action">إيقاف التشفير</string>
     <string name="encryption_set_password_title">تعيين كلمة مرور التشفير</string>
-    <string name="encryption_set_password_message">تحمي كلمة المرور هذه النسخ اليدوية والمجدولة، وتُحفظ داخل Android Keystore ولا تُخزَّن كنص عادي.</string>
+    <string name="encryption_set_password_message">تحمي كلمة المرور هذه النسخ اليدوية والمجدولة، وتُحفظ داخل Android Keystore ولا تُخزَّن كنص عادي. تتطلب استعادة النسخ الاحتياطية المشفّرة الجديدة الإصدار 1.2.0 أو أحدث.</string>
     <string name="encryption_password_missing">عيّن كلمة مرور للتشفير أولًا.</string>
     <string name="schedule_title">الجدولة</string>
     <string name="schedule_subtitle">متى تعمل النسخ الاحتياطية المجدولة</string>
@@ -123,8 +123,14 @@
     <string name="restore_preview_error_title">تعذّر فحص النسخة الاحتياطية</string>
     <string name="restore_error_archive_too_large">هذه النسخة الاحتياطية أكبر من أن تُستعاد. احتفظ بالملف الأصلي. إذا كان الجهاز الأصلي لا يزال لديك، فجرّب نسخ الرسائل وسجلات المكالمات احتياطيًا كلًّا على حدة.</string>
     <string name="restore_error_encrypted_too_large">هذه النسخة الاحتياطية المشفّرة أكبر من أن تُستعاد على هذا الجهاز. احتفظ بالملف الأصلي. قد تتمكّن من فتحه على جهاز تتوفّر فيه ذاكرة أكبر للتطبيق.</string>
-    <string name="backup_error_archive_too_large">لا يمكن إكمال النسخ الاحتياطي لأن حجم النسخة كبير جدًا. جرّب نسخ الرسائل وسجلات المكالمات احتياطيًا كلًّا على حدة.</string>
-    <string name="backup_error_encrypted_too_large">النسخة الاحتياطية المشفّرة أكبر مما يمكن لهذا الجهاز التعامل معه. جرّب نسخ الرسائل وسجلات المكالمات احتياطيًا كلًّا على حدة.</string>
+    <string name="backup_error_archive_too_large">يسمح التطبيق بما يصل إلى 32 GiB من البيانات لكل نسخة احتياطية. جرّب نسخ الرسائل وسجلات المكالمات احتياطيًا كلًّا على حدة.</string>
+    <string name="error_internal_space">وفّر مساحة في وحدة التخزين الداخلية للبيانات المؤقتة ثم حاول مجددًا.</string>
+    <string name="error_destination_space">لا توجد مساحة خالية كافية في الموقع المحدد للنسخ الاحتياطي.</string>
+    <string name="error_destination_size">لا يقبل الموقع المحدد ملفات بهذا الحجم. اختر موقعًا آخر للنسخ الاحتياطي.</string>
+    <string name="backup_cancelled">أُلغي النسخ الاحتياطي. لم تُحفظ نسخة احتياطية جديدة.</string>
+    <string name="restore_check_progress">جارٍ التحقق من النسخة الاحتياطية… تمت قراءة %1$d MiB</string>
+    <string name="backup_progress_bytes">تمت كتابة %1$d MiB</string>
+    <string name="backup_cancelling">جارٍ إلغاء النسخ الاحتياطي…</string>
     <string name="error_no_destination">تعذر فتح الموقع المحدد.</string>
     <string name="error_no_source">تعذر فتح النسخة المحددة.</string>
     <string name="about_title">حول التطبيق</string>
