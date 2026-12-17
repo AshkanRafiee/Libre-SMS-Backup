@@ -34,6 +34,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.BooleanSupplier;
 
 /** SAF folder, calendar calculation, alarm, and retention policy for scheduled backups. */
 final class ScheduleManager {
@@ -184,10 +185,13 @@ final class ScheduleManager {
     }
 
     static Uri newBackupFile(Context context) throws IOException {
-        Uri folder = folder(context);
+        return newBackupFile(context, folder(context), BackupOptions.encrypted(context));
+    }
+
+    static Uri newBackupFile(Context context, Uri folder, boolean encrypted) throws IOException {
         if (folder == null) throw new IOException("backup folder not configured");
         String base = "sms-backup-" + new java.text.SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(new Date());
-        String extension = BackupOptions.encrypted(context)
+        String extension = encrypted
                 ? ArchiveFormat.ENCRYPTED_FILE_EXTENSION : ArchiveFormat.FILE_EXTENSION;
         String name = uniqueBackupName(context, folder, base, extension) + ".partial";
         try {
@@ -206,12 +210,22 @@ final class ScheduleManager {
     }
 
     static Uri publishBackupFile(Context context, Uri partial) throws IOException {
+        return publishBackupFile(context, partial, () -> false);
+    }
+
+    static Uri publishBackupFile(Context context, Uri partial, BooleanSupplier cancelled) throws IOException {
         if (partial == null) throw new IOException("backup file missing");
+        String current;
         try (Cursor cursor = context.getContentResolver().query(partial,
                 new String[]{DocumentsContract.Document.COLUMN_DISPLAY_NAME}, null, null, null)) {
             if (cursor == null || !cursor.moveToFirst()) throw new IOException("cannot verify backup file");
-            String current = cursor.getString(0);
+            current = cursor.getString(0);
             if (current == null || !current.endsWith(".partial")) throw new IOException("invalid partial backup file");
+        } catch (SecurityException | IllegalArgumentException e) {
+            throw new IOException("backup folder is no longer accessible", e);
+        }
+        if (cancelled.getAsBoolean()) throw new java.io.InterruptedIOException();
+        try {
             Uri published = DocumentsContract.renameDocument(context.getContentResolver(), partial,
                     current.substring(0, current.length() - ".partial".length()));
             if (published == null) throw new IOException("cannot publish backup file");
@@ -222,7 +236,11 @@ final class ScheduleManager {
     }
 
     static void prune(Context context) {
-        Uri folder = folder(context); if (folder == null) return;
+        prune(context, folder(context), () -> false);
+    }
+
+    static void prune(Context context, Uri folder, BooleanSupplier cancelled) {
+        if (folder == null || cancelled.getAsBoolean()) return;
         Uri children;
         try { children = DocumentsContract.buildChildDocumentsUriUsingTree(folder, DocumentsContract.getTreeDocumentId(folder)); }
         catch (Exception e) { return; }
@@ -234,6 +252,7 @@ final class ScheduleManager {
             int id = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DOCUMENT_ID);
             int name = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DISPLAY_NAME);
             while (cursor.moveToNext()) {
+                if (cancelled.getAsBoolean()) return;
                 String display = name < 0 ? null : cursor.getString(name);
                 String archiveName = partialArchiveName(display);
                 if (archiveName != null && isStalePartial(archiveName)) {
@@ -254,6 +273,7 @@ final class ScheduleManager {
         Set<String> keep = RetentionDecider.decide(stored, retentionPolicy(context), LocalDateTime.now());
         ContentResolver resolver = context.getContentResolver();
         for (String documentId : stalePartials) {
+            if (cancelled.getAsBoolean()) return;
             try {
                 DocumentsContract.deleteDocument(resolver,
                         DocumentsContract.buildDocumentUriUsingTree(folder, documentId));
@@ -262,6 +282,7 @@ final class ScheduleManager {
         for (Map.Entry<String, List<String>> entry : filesBySet.entrySet()) {
             if (keep.contains(entry.getKey())) continue;
             for (String documentId : entry.getValue()) {
+                if (cancelled.getAsBoolean()) return;
                 try {
                     Uri file = DocumentsContract.buildDocumentUriUsingTree(folder, documentId);
                     DocumentsContract.deleteDocument(resolver, file);
@@ -350,6 +371,8 @@ final class ScheduleManager {
         JobScheduler jobs = (JobScheduler) context.getSystemService(Context.JOB_SCHEDULER_SERVICE);
         if (jobs == null) return false;
         try {
+            // Scheduling the same ID again would stop an in-flight backup.
+            if (jobs.getPendingJob(SCHEDULED_JOB_ID) != null) return true;
             JobInfo job = new JobInfo.Builder(SCHEDULED_JOB_ID,
                     new ComponentName(context, ScheduledBackupJobService.class))
                     .setMinimumLatency(1)

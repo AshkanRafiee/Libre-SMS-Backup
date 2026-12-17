@@ -28,14 +28,53 @@ import junit.framework.TestCase;
 
 public class ScheduledBackupResultTest extends TestCase {
     public void testScheduledLimitFailureAndOmissionsSurviveBlockedNotifications() throws Exception {
-        exerciseSchedule(false);
+        withProvider(false, ScheduledBackupResultTest::exerciseSchedule);
     }
 
     public void testScheduledLimitFailureAndOmissionsPostResultNotifications() throws Exception {
-        exerciseSchedule(true);
+        withProvider(true, ScheduledBackupResultTest::exerciseSchedule);
     }
 
-    private static void exerciseSchedule(boolean notifications) throws Exception {
+    public void testStopDuringVerificationOrRenameRollsBackWithoutRetention() throws Exception {
+        withProvider(false, (context, provider, manager) -> {
+            SharedPreferences schedule = ScheduleManager.prefs(context);
+            schedule.edit().putString("last_error", "previous").apply();
+            ScheduledBackupJobService.Run verifying = new ScheduledBackupJobService.Run();
+            provider.onVerify = () -> assertTrue(verifying.stop());
+            ScheduledBackupReceiver.runOnce(context, verifying);
+            assertEquals(0, provider.published);
+            assertEquals(TestProvider.PARTIAL, provider.lastDeleted);
+
+            ScheduledBackupJobService.Run renaming = new ScheduledBackupJobService.Run();
+            provider.onVerify = null;
+            provider.onRename = () -> assertTrue(renaming.stop());
+            ScheduledBackupReceiver.runOnce(context, renaming);
+            assertEquals(1, provider.published);
+            assertEquals(TestProvider.SAVED, provider.lastDeleted);
+            assertEquals(2, provider.deleted);
+            assertEquals(0, provider.retentionScans);
+            assertFalse(schedule.contains("last_success"));
+            assertEquals("previous", schedule.getString("last_error", null));
+        });
+    }
+
+    public void testStopDuringRetentionDoesNotDeleteOrRetryPublishedBackup() throws Exception {
+        withProvider(false, (context, provider, manager) -> {
+            ScheduledBackupJobService.Run run = new ScheduledBackupJobService.Run();
+            provider.onRetention = () -> assertFalse(run.stop());
+            ScheduledBackupReceiver.runOnce(context, run);
+            assertTrue(run.stopped);
+            assertEquals(1, provider.published);
+            assertEquals(0, provider.deleted);
+            assertTrue(ScheduleManager.prefs(context).contains("last_success"));
+        });
+    }
+
+    private interface Scenario {
+        void run(Context context, TestProvider provider, NotificationManager manager);
+    }
+
+    private static void withProvider(boolean notifications, Scenario scenario) throws Exception {
         if (Build.VERSION.SDK_INT < 31) return;
         Context target = InstrumentationRegistry.getInstrumentation().getTargetContext();
         NotificationManager manager = notifications ? target.getSystemService(NotificationManager.class) : null;
@@ -57,7 +96,10 @@ public class ScheduledBackupResultTest extends TestCase {
             }
         };
         try {
-            exerciseSchedule(context, provider, manager);
+            ScheduleManager.prefs(context).edit().putBoolean("enabled", true).apply();
+            ScheduleManager.saveFolder(context, Uri.parse("content://test.backups/tree/root"));
+            BackupOptions.setIncludeCalls(context, false);
+            scenario.run(context, provider, manager);
         } finally {
             if (manager != null) manager.cancel(402);
             target.deleteSharedPreferences(prefix + "scheduled_backup");
@@ -68,9 +110,6 @@ public class ScheduledBackupResultTest extends TestCase {
 
     private static void exerciseSchedule(Context context, TestProvider provider, NotificationManager manager) {
         SharedPreferences schedule = ScheduleManager.prefs(context);
-        schedule.edit().putBoolean("enabled", true).apply(); // Keep mode off so the test does not arm an alarm.
-        ScheduleManager.saveFolder(context, Uri.parse("content://test.backups/tree/root"));
-        BackupOptions.setIncludeCalls(context, false);
         provider.wideRecord = true;
         ScheduledBackupReceiver.runOnce(context);
         String failure = context.getString(R.string.backup_error_metadata_limit);
@@ -78,6 +117,7 @@ public class ScheduledBackupResultTest extends TestCase {
         assertFalse(schedule.contains("last_success"));
         assertEquals(0, provider.published);
         assertEquals(1, provider.deleted);
+        assertEquals(0, provider.retentionScans);
         if (manager != null) assertPosted(manager, context.getString(R.string.notification_backup_failed_title), failure);
 
         provider.wideRecord = false;
@@ -112,6 +152,10 @@ public class ScheduledBackupResultTest extends TestCase {
 
     private static final class TestProvider extends ContentProvider {
         private static final Uri PARTIAL = Uri.parse("content://test.backups/tree/root/document/partial");
+        private static final Uri SAVED = Uri.parse("content://test.backups/tree/root/document/saved");
+        Runnable onVerify, onRename, onRetention;
+        int retentionScans;
+        Uri lastDeleted;
         private final File file;
         private String partialName;
         boolean wideRecord;
@@ -130,14 +174,30 @@ public class ScheduledBackupResultTest extends TestCase {
                 result.putParcelable("uri", PARTIAL);
             } else if ("android:renameDocument".equals(method)) {
                 published++;
-                result.putParcelable("uri", Uri.parse("content://test.backups/tree/root/document/saved"));
+                if (onRename != null) onRename.run();
+                result.putParcelable("uri", SAVED);
+            } else if ("android:deleteDocument".equals(method)) {
+                lastDeleted = extras.getParcelable("uri");
+                deleted++;
             }
             return result;
         }
 
         @Override public Cursor query(Uri uri, String[] projection, String selection, String[] args, String order) {
-            if (PARTIAL.equals(uri)) return row(projection, partialName);
-            if ("test.backups".equals(uri.getAuthority())) return new MatrixCursor(projection);
+            if (PARTIAL.equals(uri)) {
+                if (onVerify != null) onVerify.run();
+                return row(projection, partialName);
+            }
+            if ("test.backups".equals(uri.getAuthority())) {
+                if (projection.length == 3) {
+                    retentionScans++;
+                    if (onRetention != null) {
+                        onRetention.run();
+                        return row(projection, "old", "sms-backup-20200101-000000.lsb.partial", "application/octet-stream");
+                    }
+                }
+                return new MatrixCursor(projection);
+            }
             switch (uri.toString()) {
                 case "content://sms":
                     if (!wideRecord) return new MatrixCursor(new String[]{"body"});

@@ -11,16 +11,16 @@ import android.content.BroadcastReceiver;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
-import android.os.PowerManager;
+import android.provider.DocumentsContract;
 
 import com.ashkanrafiee.libresmsbackup.archive.ArchiveFormat;
 import com.ashkanrafiee.libresmsbackup.archive.ArchiveCrypto;
 
 import java.util.Arrays;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.concurrent.CancellationException;
+import java.util.function.BooleanSupplier;
 
-/** Performs one scheduled run and re-arms the next one after every outcome. */
+/** Arms the next alarm and hands each export to JobScheduler. */
 public final class ScheduledBackupReceiver extends BroadcastReceiver {
     private static final String CHANNEL = "scheduled_backups";
     static final String EXTRA_NOTIFICATION_ACTION = "notification_action";
@@ -33,7 +33,6 @@ public final class ScheduledBackupReceiver extends BroadcastReceiver {
     static final String ACTION_EXACT_ALARM = "exact_alarm";
     private static final int NOTIFICATION_RESULT = 402;
     private static final int NOTIFICATION_EXACT_ALARM = 403;
-    private static final ExecutorService EXECUTOR = Executors.newSingleThreadExecutor();
     private static final Object RUN_LOCK = new Object();
 
     @Override public void onReceive(Context context, Intent intent) {
@@ -42,59 +41,51 @@ public final class ScheduledBackupReceiver extends BroadcastReceiver {
             return;
         }
         final Context app = LocaleHelper.wrap(context.getApplicationContext());
+        if (!ScheduleManager.enabled(app)) return;
         // Arm the next one-shot alarm before starting work. If the process is
         // killed during provider I/O, the schedule still has a future trigger.
         ScheduleManager.scheduleNext(app);
-        ScheduleManager.prefs(app).edit().putLong("last_attempt", System.currentTimeMillis()).commit();
-        if (ScheduleManager.enqueueScheduledRun(app)) return;
-        runInReceiver(app);
-    }
-
-    private void runInReceiver(Context app) {
-        final PendingResult pending = goAsync();
-        EXECUTOR.execute(() -> {
-            PowerManager.WakeLock wakeLock = null;
-            try {
-                PowerManager power = (PowerManager) app.getSystemService(Context.POWER_SERVICE);
-                if (power != null) {
-                    wakeLock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "LibreSmsBackup:scheduled");
-                    wakeLock.acquire(10 * 60 * 1000L);
-                }
-                runOnce(app);
-            } finally {
-                if (wakeLock != null && wakeLock.isHeld()) wakeLock.release();
-                pending.finish();
-            }
-        });
+        ScheduleManager.prefs(app).edit().putLong("last_attempt", System.currentTimeMillis()).apply();
+        // Even goAsync() is limited by the broadcast timeout. Only jobs own long exports.
+        if (!ScheduleManager.enqueueScheduledRun(app)) {
+            fail(app, app.getString(R.string.notification_backup_failed_body), null);
+        }
     }
 
     static void runOnce(Context context) {
+        runOnce(context, new ScheduledBackupJobService.Run());
+    }
+
+    static void runOnce(Context context, ScheduledBackupJobService.Run run) {
+        Uri folder = ScheduleManager.folder(context);
+        BooleanSupplier cancelled = () -> run.stopped || Thread.currentThread().isInterrupted()
+                || !ScheduleManager.enabled(context) || !java.util.Objects.equals(folder, ScheduleManager.folder(context));
+        if (cancelled.getAsBoolean()) return;
         ScheduleManager.prefs(context).edit().putLong("last_attempt", System.currentTimeMillis()).apply();
         Uri destination = null;
         char[] password = null;
         boolean published = false;
         try {
             synchronized (RUN_LOCK) {
-                if (cancelled(context)) return;
+                if (cancelled.getAsBoolean()) return;
                 boolean includeSms = BackupOptions.includeSms(context);
                 boolean includeCalls = BackupOptions.includeCalls(context);
                 boolean includeRestrictedMessages = BackupOptions.includeRestrictedMessages(context);
                 if (!includeSms && !includeCalls && !includeRestrictedMessages) {
+                    if (cancelled.getAsBoolean() || !run.complete()) return;
                     fail(context, context.getString(R.string.scheduled_error_scope), ACTION_SCOPE);
                     return;
                 }
                 if (includeRestrictedMessages) {
+                    if (cancelled.getAsBoolean() || !run.complete()) return;
                     ScheduleManager.disable(context);
                     fail(context, context.getString(R.string.scheduled_error_restricted_messages), ACTION_RESTRICTED_MESSAGES);
                     return;
                 }
                 if ((includeSms && context.checkSelfPermission(Manifest.permission.READ_SMS) != PackageManager.PERMISSION_GRANTED)
                         || (includeCalls && context.checkSelfPermission(Manifest.permission.READ_CALL_LOG) != PackageManager.PERMISSION_GRANTED)) {
+                    if (cancelled.getAsBoolean() || !run.complete()) return;
                     fail(context, context.getString(R.string.scheduled_error_permission), ACTION_PERMISSION);
-                    return;
-                }
-                if (includeRestrictedMessages && SmsAccess.isRestricted(context)) {
-                    fail(context, context.getString(R.string.scheduled_error_sms_restricted), ACTION_SMS_ACCESS);
                     return;
                 }
                 boolean encrypted = BackupOptions.encrypted(context);
@@ -103,52 +94,51 @@ public final class ScheduledBackupReceiver extends BroadcastReceiver {
                     // Encryption setting. There is no second schedule-only secret.
                     password = EncryptionPassword.load(context);
                     if (password == null) {
+                        if (cancelled.getAsBoolean() || !run.complete()) return;
                         fail(context, context.getString(R.string.scheduled_error_password), ACTION_ENCRYPTION);
                         return;
                     }
                 }
-                destination = ScheduleManager.newBackupFile(context);
+                if (cancelled.getAsBoolean()) return;
+                destination = ScheduleManager.newBackupFile(context, folder, encrypted);
+                if (cancelled.getAsBoolean()) return;
                 ArchiveFormat.BackupSummary summary = ArchiveFormat.create(context, destination, password, encrypted,
-                        includeSms, includeCalls, includeRestrictedMessages);
-                if (cancelled(context)) {
-                    deleteDestination(context, destination);
-                    return;
-                }
-                destination = ScheduleManager.publishBackupFile(context, destination);
+                        includeSms, includeCalls, includeRestrictedMessages, (written, total) -> {
+                            if (run.stopped || Thread.currentThread().isInterrupted()) throw new CancellationException();
+                        });
+                if (cancelled.getAsBoolean()) return;
+                destination = ScheduleManager.publishBackupFile(context, destination, cancelled);
+                // A provider can finish rename after stop. Roll back using its returned URI.
+                if (cancelled.getAsBoolean() || !run.complete()) return;
                 published = true;
                 recordSuccess(context, summary);
-                if (cancelled(context)) return;
-                try { ScheduleManager.prune(context); } catch (Exception ignored) { }
+                try { ScheduleManager.prune(context, folder, cancelled); } catch (Exception ignored) { }
             }
         } catch (Exception error) {
-            if (!published) deleteDestination(context, destination);
-            if (cancelled(context)) return;
+            if (published || cancelled.getAsBoolean() || !run.complete()) return;
             if (error instanceof SmsAccess.RestrictedException) {
                 fail(context, context.getString(R.string.scheduled_error_sms_restricted), ACTION_SMS_ACCESS);
-            } else if (error instanceof ArchiveCrypto.PayloadTooLargeException) {
-                boolean encrypted = ((ArchiveCrypto.PayloadTooLargeException) error).encrypted;
-                fail(context, context.getString(encrypted ? R.string.backup_error_encrypted_too_large
-                        : R.string.backup_error_archive_too_large), ACTION_SCOPE);
-            } else if (error instanceof ArchiveFormat.MetadataLimitException) {
-                fail(context, context.getString(R.string.backup_error_metadata_limit), ACTION_SCOPE);
             } else {
+                String message = BackupFailure.message(context, error);
+                boolean limit = error instanceof ArchiveCrypto.PayloadTooLargeException
+                        || error instanceof ArchiveFormat.MetadataLimitException;
                 String detail = error.getMessage();
-                String action = detail != null && (detail.contains("folder") || detail.contains("destination"))
-                        ? ACTION_FOLDER : null;
-                fail(context, context.getString(R.string.notification_backup_failed_body), action);
+                boolean folderError = detail != null && (detail.contains("folder") || detail.contains("destination"));
+                fail(context, message != null ? message : context.getString(R.string.notification_backup_failed_body),
+                        limit ? ACTION_SCOPE : folderError ? ACTION_FOLDER : null);
             }
         } finally {
             if (password != null) Arrays.fill(password, '\0');
-            ScheduleManager.scheduleNext(context);
+            if (!published) deleteDestination(context, destination);
         }
     }
 
-    private static boolean cancelled(Context context) {
-        return Thread.currentThread().isInterrupted() || !ScheduleManager.enabled(context);
-    }
-
     private static void deleteDestination(Context context, Uri destination) {
-        if (destination != null) try { context.getContentResolver().delete(destination, null, null); } catch (Exception ignored) { }
+        if (destination == null) return;
+        try {
+            if (DocumentsContract.deleteDocument(context.getContentResolver(), destination)) return;
+        } catch (Exception ignored) { }
+        try { context.getContentResolver().delete(destination, null, null); } catch (Exception ignored) { }
     }
 
     private static void fail(Context context, String message, String action) {
