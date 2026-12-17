@@ -324,6 +324,36 @@ public class ArchiveWriteLimitsTest extends TestCase {
         assertEquals(1, inspectSmsCount());
     }
 
+    public void testCancelWhileStagingOrEncryptingAnAttachment() throws Exception {
+        if (context == null) return;
+        provider.mms = true;
+        provider.attachment = File.createTempFile("cancel-attachment-", ".bin", context.getCacheDir());
+        try (RandomAccessFile file = new RandomAccessFile(provider.attachment, "rw")) {
+            file.setLength(3L << 20);
+        }
+        for (boolean duringStage : new boolean[]{true, false}) {
+            provider.parts = row(new String[]{"_id", "ct"}, 1L, "image/png");
+            char[] password = "fixture-pass".toCharArray();
+            try {
+                ArchiveFormat.create(context, DESTINATION, password, true, true, false, false,
+                        new ArchiveFormat.BackupProgressListener() {
+                            int checks;
+                            @Override public void onProgress(int exported, int total) {}
+                            @Override public void checkCancelled() {
+                                if (duringStage && ++checks == 5) throw new java.util.concurrent.CancellationException();
+                            }
+                            @Override public void onBytesWritten(long bytes) {
+                                if (!duringStage && bytes >= (1L << 20)) throw new java.util.concurrent.CancellationException();
+                            }
+                        });
+                fail("cancelled backup returned success");
+            } catch (java.util.concurrent.CancellationException expected) {
+                assertEquals(duringStage, provider.archive.length() < (1L << 20));
+                assertTrue(Arrays.equals(new char[password.length], password));
+            }
+        }
+    }
+
     public void testInterruptedPartialFailsEvenAfterLastRecord() throws Exception {
         if (context == null) return;
         provider.sms = row(new String[]{"body"}, "last message");

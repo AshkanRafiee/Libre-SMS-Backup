@@ -57,6 +57,7 @@ public final class ArchiveFormat {
     public interface BackupProgressListener {
         /** Return false to skip counting records and receive -1 as the total. */
         default boolean needsTotal() { return true; }
+        default void checkCancelled() {}
 
         /** Reports serialized top-level records on the calling thread, before the archive is saved. */
         void onProgress(int exported, int total);
@@ -378,7 +379,7 @@ public final class ArchiveFormat {
                     json.name("dateMs").value(dateMs);
                 }
                 json.name("parts").beginArray();
-                writeMmsParts(context, json, payload, ref, metadata, attachments);
+                writeMmsParts(context, json, payload, ref, metadata, attachments, progress);
                 json.endArray();
                 json.name("addresses").beginArray();
                 writeMmsAddresses(context, json, ref, metadata);
@@ -454,7 +455,7 @@ public final class ArchiveFormat {
     }
 
     private static void writeMmsParts(Context context, JsonWriter json, AttachmentJsonOutput payload,
-            String ref, MmsMetadata metadata, AttachmentCounts attachments)
+            String ref, MmsMetadata metadata, AttachmentCounts attachments, ExportProgress progress)
             throws IOException {
         Uri uri = Uri.parse("content://mms/" + ref + "/part");
         try (Cursor cursor = context.getContentResolver().query(uri, null, null, null, "seq ASC")) {
@@ -472,7 +473,7 @@ public final class ArchiveFormat {
                 boolean savedInline = storesMmsPartInline(contentType)
                         && text >= 0 && !cursor.isNull(text) && !hasExternalMmsData(cursor);
                 boolean saved = id >= 0 && !cursor.isNull(id) && writeProviderData(context, json, payload,
-                        Uri.parse("content://mms/part/" + cursor.getLong(id)), metadata);
+                        Uri.parse("content://mms/part/" + cursor.getLong(id)), metadata, progress);
                 if (!saved && !savedInline) {
                     metadata.add(",\"attachmentOmitted\":true".length());
                     json.name("attachmentOmitted").value(true);
@@ -541,7 +542,7 @@ public final class ArchiveFormat {
     }
 
     private static boolean writeProviderData(Context context, JsonWriter json, AttachmentJsonOutput payload,
-            Uri uri, MmsMetadata metadata) throws IOException {
+            Uri uri, MmsMetadata metadata, ExportProgress progress) throws IOException {
         InputStream source;
         try {
             source = context.getContentResolver().openInputStream(uri);
@@ -561,7 +562,7 @@ public final class ArchiveFormat {
                 boolean complete;
                 try (FileOutputStream output = new FileOutputStream(stage)) {
                     if (!stage.delete()) throw new IOException("cannot unlink backup attachment stage");
-                    complete = stageProviderData(source, output);
+                    complete = stageProviderData(source, output, progress);
                 } catch (IOException failure) {
                     throw StorageFailure.classify(true, failure);
                 }
@@ -579,12 +580,13 @@ public final class ArchiveFormat {
         }
     }
 
-    private static boolean stageProviderData(InputStream input, OutputStream output) throws IOException {
+    private static boolean stageProviderData(InputStream input, OutputStream output, ExportProgress progress) throws IOException {
         byte[] buffer = new byte[32 * 1024];
         int remaining = MAX_ATTACHMENT_BYTES;
         try {
             while (true) {
                 checkInterrupted();
+                if (progress != null) progress.listener.checkCancelled();
                 int count;
                 try {
                     count = input.read(buffer, 0, Math.min(buffer.length, remaining + 1));
@@ -633,7 +635,7 @@ public final class ArchiveFormat {
                     json.name("row"); writeCursorRow(json, files, null);
                     int id = files.getColumnIndex("_id");
                     if (id < 0 || files.isNull(id) || !writeProviderData(context, json, payload,
-                            Uri.parse("content://im/ft/" + files.getLong(id)), null)) {
+                            Uri.parse("content://im/ft/" + files.getLong(id)), null, progress)) {
                         attachments.omitted++;
                     }
                     json.endObject();
@@ -745,7 +747,7 @@ public final class ArchiveFormat {
             return cursor == null ? 0 : cursor.getCount();
         }
 
-        private static int mmsCount(Cursor cursor) throws InterruptedIOException {
+        private int mmsCount(Cursor cursor) throws InterruptedIOException {
             if (cursor == null) return 0;
             int idIndex = cursor.getColumnIndex("_id");
             if (idIndex < 0) return 0;
@@ -755,6 +757,7 @@ public final class ArchiveFormat {
             int count = 0;
             while (cursor.moveToNext()) {
                 checkInterrupted();
+                listener.checkCancelled();
                 if (!cursor.isNull(idIndex)) count++;
             }
             cursor.moveToPosition(-1);

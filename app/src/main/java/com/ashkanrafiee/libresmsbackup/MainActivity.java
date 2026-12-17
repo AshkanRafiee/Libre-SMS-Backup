@@ -1471,6 +1471,10 @@ public class MainActivity extends Activity {
 
         BackupProgress(AtomicBoolean cancellable) { this.cancellable = cancellable; }
 
+        @Override public void checkCancelled() {
+            if (!cancellable.get()) throw new CancellationException();
+        }
+
         @Override public void onBytesWritten(long value) {
             bytes = value;
             update(false);
@@ -1483,7 +1487,7 @@ public class MainActivity extends Activity {
         }
 
         private void update(boolean force) {
-            if (!cancellable.get()) throw new CancellationException();
+            checkCancelled();
             long now = SystemClock.uptimeMillis();
             if (!force && now - lastUpdate < 100) return;
             lastUpdate = now;
