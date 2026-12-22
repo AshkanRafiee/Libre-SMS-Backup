@@ -346,6 +346,11 @@ public final class RestoreEngine {
         reader.beginArray();
         while (reader.hasNext()) {
             ContentValues values = readRecord(reader, sms);
+            if (values.size() == 0) {
+                result.failed++;
+                reportProgress(listener, result, total);
+                continue;
+            }
             String key = keyFor(values, sms, digest);
             if (index.contains(scope, key)) {
                 result.duplicates++;
@@ -366,7 +371,7 @@ public final class RestoreEngine {
                 // second attempt with the stable columns is safer than dropping the whole record.
                 ContentValues minimal = minimalValues(values, sms);
                 try {
-                    inserted = resolver.insert(uri, minimal) != null;
+                    inserted = minimal.size() > 0 && resolver.insert(uri, minimal) != null;
                 } catch (Exception ignored) { }
             }
             if (inserted) {
@@ -543,6 +548,10 @@ public final class RestoreEngine {
             else reader.skipValue();
         }
         reader.endObject();
+        if (message.size() == 0) {
+            result.failed++;
+            return;
+        }
         for (MmsPart part : parts) {
             if (part.omitted || (part.dataRange == null && (MmsIdentity.requiresAttachment(part.values)
                     || part.values.get("text") == null))) {
@@ -766,7 +775,10 @@ public final class RestoreEngine {
             reader.beginObject();
             while (reader.hasNext()) {
                 String name = reader.nextName();
-                if ("row".equals(name)) addresses.add(readRecord(reader, false));
+                if ("row".equals(name)) {
+                    ContentValues address = readRecord(reader, false);
+                    if (address.size() > 0) addresses.add(address);
+                }
                 else reader.skipValue();
             }
             reader.endObject();

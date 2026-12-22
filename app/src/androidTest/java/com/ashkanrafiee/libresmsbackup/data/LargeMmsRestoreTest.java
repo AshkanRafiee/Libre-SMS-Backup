@@ -197,6 +197,25 @@ public class LargeMmsRestoreTest extends TestCase {
         }
     }
 
+    public void testEmptyAndFilteredRowsNeverReachInsert() throws Exception {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return;
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        File archive = File.createTempFile("empty-rows-", ".json", context.getCacheDir());
+        try (TestMmsProvider provider = new TestMmsProvider(context)) {
+            try (OutputStream output = new FileOutputStream(archive)) {
+                writeJson(output, "{\"schema\":2,\"sms\":[{}, {\"_id\":1,\"body\":null}],"
+                        + "\"calls\":[{\"thread_id\":1}],\"mms\":{\"messages\":[{},"
+                        + "{\"row\":{\"_id\":2}}, {\"row\":{\"date\":1},\"addresses\":[{\"row\":{}}]}]}}");
+            }
+            RestoreEngine.RestoreSummary result = RestoreEngine.restore(provider.wrap(context), archive);
+            assertEquals(5, result.failed);
+            assertEquals(1, provider.messages.size());
+            assertTrue(provider.addresses.isEmpty());
+        } finally {
+            archive.delete();
+        }
+    }
+
     public void testDifferentAttachmentWithSameHeadersIsNotSkipped() throws Exception {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return;
         Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
@@ -406,6 +425,7 @@ public class LargeMmsRestoreTest extends TestCase {
                         : new String[]{"_id", "_data", "ct", "name", "text", "seq"};
             }
             MatrixCursor cursor = new MatrixCursor(projection);
+            if (android.provider.CallLog.Calls.CONTENT_URI.equals(uri)) return cursor;
             if ("mms-sms".equals(uri.getAuthority())) {
                 assertEquals("/threadID", uri.getPath());
                 threadRecipients = uri.getQueryParameters("recipient");
