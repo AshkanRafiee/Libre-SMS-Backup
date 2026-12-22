@@ -10,8 +10,19 @@ final class BackupSummaryFormatter {
 
     static String format(Context context, ArchiveFormat.BackupSummary summary) {
         String counts = format(context, summary.smsCount, summary.callCount, summary.mmsCount, summary.rcsCount);
-        return summary.omittedAttachments == 0 ? counts : context.getString(R.string.backup_summary_with_warning,
-                omittedAttachments(context, summary.omittedAttachments), counts);
+        return withWarnings(context, summary.omittedAttachments, summary.checkAccess, counts);
+    }
+
+    static int title(ArchiveFormat.BackupSummary summary, int complete) {
+        if (summary.checkAccess) return R.string.backup_check_access_title;
+        return summary.omittedAttachments == 0 ? complete : R.string.backup_saved_with_omissions;
+    }
+
+    static String withWarnings(Context context, int omitted, boolean checkAccess, String detail) {
+        if (omitted > 0) detail = context.getString(R.string.backup_summary_with_warning,
+                omittedAttachments(context, omitted), detail);
+        return checkAccess ? context.getString(R.string.backup_summary_with_warning,
+                context.getString(R.string.backup_check_access_detail), detail) : detail;
     }
 
     static String omittedAttachments(Context context, int count) {

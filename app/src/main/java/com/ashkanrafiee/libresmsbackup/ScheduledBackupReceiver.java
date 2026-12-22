@@ -118,7 +118,7 @@ public final class ScheduledBackupReceiver extends BroadcastReceiver {
                 if (cancelled.getAsBoolean() || !run.complete()) return;
                 published = true;
                 recordSuccess(context, summary);
-                if (summary.omittedAttachments == 0) {
+                if (!summary.checkAccess && summary.omittedAttachments == 0) {
                     try { ScheduleManager.prune(context, folder, destination, cancelled); } catch (Exception ignored) { }
                 }
             }
@@ -153,9 +153,9 @@ public final class ScheduledBackupReceiver extends BroadcastReceiver {
 
     private static void recordSuccess(Context context, ArchiveFormat.BackupSummary summary) {
         ScheduleManager.prefs(context).edit().putLong("last_success", System.currentTimeMillis())
+                .putBoolean("last_check_access", summary.checkAccess)
                 .putInt("last_omitted_attachments", summary.omittedAttachments).remove("last_error").apply();
-        int title = summary.omittedAttachments == 0
-                ? R.string.notification_backup_complete_title : R.string.backup_saved_with_omissions;
+        int title = BackupSummaryFormatter.title(summary, R.string.notification_backup_complete_title);
         notifyUser(context, title, BackupSummaryFormatter.format(context, summary), null);
     }
 

@@ -27,6 +27,16 @@ import java.util.Arrays;
 import junit.framework.TestCase;
 
 public class ScheduledBackupResultTest extends TestCase {
+    public void testUnavailableMmsKeepsPreviousBackupsAndWarns() throws Exception {
+        withProvider(false, (context, provider, manager) -> {
+            provider.mmsUnavailable = true;
+            ScheduledBackupReceiver.runOnce(context);
+            assertEquals(1, provider.published);
+            assertEquals(0, provider.retentionScans);
+            assertTrue(ScheduleManager.prefs(context).getBoolean("last_check_access", false));
+        });
+    }
+
     public void testScheduledLimitFailureAndOmissionsSurviveBlockedNotifications() throws Exception {
         withProvider(false, ScheduledBackupResultTest::exerciseSchedule);
     }
@@ -242,6 +252,7 @@ public class ScheduledBackupResultTest extends TestCase {
         private String partialName;
         boolean wideRecord;
         boolean missingAttachment;
+        boolean mmsUnavailable;
         int published;
         int deleted;
 
@@ -286,11 +297,12 @@ public class ScheduledBackupResultTest extends TestCase {
             }
             switch (uri.toString()) {
                 case "content://sms":
-                    if (!wideRecord) return new MatrixCursor(new String[]{"body"});
+                    if (!wideRecord) return row(new String[]{"body"}, "test");
                     char[] body = new char[4 * 1024 * 1024];
                     Arrays.fill(body, 'a');
                     return row(new String[]{"body"}, new String(body));
                 case "content://mms":
+                    if (mmsUnavailable) return null;
                     MatrixCursor messages = new MatrixCursor(new String[]{"_id"}) {
                         @Override public boolean onMove(int oldPosition, int newPosition) {
                             mmsVisits++;

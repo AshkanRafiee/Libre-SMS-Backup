@@ -905,8 +905,9 @@ public class MainActivity extends Activity {
                         : getString(R.string.status_manual_backup);
                 int omitted = prefs.getInt(scheduledSuccess >= manualSuccess
                         ? "last_omitted_attachments" : "manual_last_omitted_attachments", 0);
-                String detail = omitted == 0 ? source : getString(R.string.backup_summary_with_warning,
-                        BackupSummaryFormatter.omittedAttachments(this, omitted), source);
+                boolean checkAccess = prefs.getBoolean(scheduledSuccess >= manualSuccess
+                        ? "last_check_access" : "manual_last_check_access", false);
+                String detail = BackupSummaryFormatter.withWarnings(this, omitted, checkAccess, source);
                 setStatus(getString(R.string.status_last_backup, formatStatusTime(latestSuccess)), detail);
             } else {
                 setStatus(getString(R.string.status_ready), null);
@@ -1405,9 +1406,8 @@ public class MainActivity extends Activity {
         } else if (operationBusy) {
             setBusy(false, state.message);
             if (!state.success) refreshStatus();
-            else if (state.omitted > 0) setStatus(getString(R.string.backup_saved_with_omissions), state.message);
-            int notice = state.omitted == 0 ? R.string.notice_backup_complete_title : R.string.backup_saved_with_omissions;
-            Toast.makeText(this, state.success ? getString(notice) : state.message, Toast.LENGTH_LONG).show();
+            else if (state.title != R.string.notice_backup_complete_title) setStatus(getString(state.title), state.message);
+            Toast.makeText(this, state.success ? getString(state.title) : state.message, Toast.LENGTH_LONG).show();
             maybeOpenPendingSmsSwitchBack();
         }
     }

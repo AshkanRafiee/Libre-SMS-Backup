@@ -38,16 +38,16 @@ public final class ManualBackupService extends Service {
         private final Run owner;
         final boolean running, cancellable, success;
         final String message;
-        final int omitted, completed, total;
+        final int title, completed, total;
 
         private State(Run owner, boolean cancellable, boolean success, String message,
-              int omitted, int completed, int total) {
+                      int title, int completed, int total) {
             this.owner = owner;
             this.running = owner != null;
             this.cancellable = cancellable;
             this.success = success;
             this.message = message;
-            this.omitted = omitted;
+            this.title = title;
             this.completed = completed;
             this.total = total;
         }
@@ -184,7 +184,7 @@ public final class ManualBackupService extends Service {
             if (!current.cancellable.compareAndSet(true, false)) throw new CancellationException();
             progress.post(getString(R.string.backup_progress_saving), false);
             State saved = new State(null, false, true, BackupSummaryFormatter.format(this, summary),
-                    summary.omittedAttachments, 0, 0);
+                    BackupSummaryFormatter.title(summary, R.string.notice_backup_complete_title), 0, 0);
             Uri published = ScheduleManager.publishBackupFile(this, partial, () -> current.stopped != 0);
             partial = published;
             // A provider can return from rename after Android has stopped the service.
@@ -194,10 +194,11 @@ public final class ManualBackupService extends Service {
                 current.saved = saved;
                 ScheduleManager.prefs(this).edit().putLong("manual_last_success", System.currentTimeMillis())
                         .putInt("manual_last_omitted_attachments", summary.omittedAttachments)
+                        .putBoolean("manual_last_check_access", summary.checkAccess)
                         .remove(IN_PROGRESS).remove("manual_last_error").apply();
             }
             result = saved;
-            if (summary.omittedAttachments == 0) {
+            if (!summary.checkAccess && summary.omittedAttachments == 0) {
                 try { ScheduleManager.prune(this, current.folder, published, () -> current.stopped != 0); }
                 catch (Exception ignored) { }
             }
@@ -237,7 +238,7 @@ public final class ManualBackupService extends Service {
         if (run != current) return;
         MAIN.removeCallbacks(timeout);
         if (wakeLock != null && wakeLock.isHeld()) wakeLock.release();
-        if (current.restricted && needsSwitchBack(this) && result.success && result.omitted == 0) {
+        if (current.restricted && needsSwitchBack(this) && result.title == R.string.notice_backup_complete_title) {
             getSharedPreferences(MainActivity.RESTORE_SMS_ROLE_PREFS, MODE_PRIVATE).edit()
                     .putString("switch_back_reason", "backup").apply();
         }
@@ -327,8 +328,7 @@ public final class ManualBackupService extends Service {
                         PendingIntent.getActivity(this, RESULT, settings, PendingIntent.FLAG_IMMUTABLE)).build());
             }
             int title = R.string.manual_backup_failed;
-            if (value.success) title = value.omitted == 0 ? R.string.notice_backup_complete_title
-                    : R.string.backup_saved_with_omissions;
+            if (value.success) title = value.title;
             else if (value.message.equals(getString(R.string.backup_cancelled))) title = R.string.status_manual_backup;
             return builder.setContentTitle(getString(title)).setAutoCancel(true).build();
         }
