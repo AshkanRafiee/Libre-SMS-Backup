@@ -28,6 +28,10 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.CancellationException;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
 
 import junit.framework.TestCase;
 
@@ -357,6 +361,47 @@ public class ArchiveWriteLimitsTest extends TestCase {
         assertTrue(bytes.size() >= 2 && bytes.size() <= 3);
         assertEquals(provider.archive.length(), bytes.get(bytes.size() - 1).longValue());
         assertEquals(1, inspectSmsCount());
+    }
+
+    public void testQueuedBackupChecksCancellationBeforeOpeningDestination() throws Exception {
+        if (context == null) return;
+        CountDownLatch started = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        FutureTask<ArchiveFormat.BackupSummary> active = new FutureTask<>(() ->
+                ArchiveFormat.create(context, DESTINATION, null, false, true, false, false, (done, total) -> {
+                    started.countDown();
+                    try {
+                        assertTrue(release.await(15, TimeUnit.SECONDS));
+                    } catch (InterruptedException interrupted) {
+                        throw new AssertionError(interrupted);
+                    }
+                }));
+        new Thread(active).start();
+        try {
+            assertTrue(started.await(5, TimeUnit.SECONDS));
+            char[] password = "queued".toCharArray();
+            FutureTask<Void> queued = new FutureTask<>(() -> {
+                try {
+                    ArchiveFormat.create(null, DESTINATION, password, true, true, false, false,
+                            new ArchiveFormat.BackupProgressListener() {
+                                int checks;
+                                @Override public void onProgress(int done, int total) { fail(); }
+                                @Override public void checkCancelled() {
+                                    if (++checks == 2) throw new CancellationException();
+                                }
+                            });
+                    fail("queued backup ignored cancellation");
+                } catch (CancellationException expected) { }
+                return null;
+            });
+            new Thread(queued).start();
+            queued.get(5, TimeUnit.SECONDS);
+            assertTrue(Arrays.equals(new char[password.length], password));
+        } finally {
+            release.countDown();
+            active.get(5, TimeUnit.SECONDS);
+        }
+        assertEquals(0, inspectSmsCount());
     }
 
     public void testCancelWhileStagingOrEncryptingAnAttachment() throws Exception {

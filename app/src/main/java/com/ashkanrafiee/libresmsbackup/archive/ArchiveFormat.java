@@ -32,6 +32,8 @@ import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.ReentrantLock;
 
 /** Reads and writes the streaming JSON payload inside a Libre SMS Backup archive. */
 public final class ArchiveFormat {
@@ -53,6 +55,7 @@ public final class ArchiveFormat {
     private static final Uri CANONICAL_ADDRESS_URI = Uri.parse("content://mms-sms/canonical-address");
     private static final Uri RCS_CHAT_URI = Uri.parse("content://im/chat");
     private static final Uri RCS_FILE_URI = Uri.parse("content://im/ft");
+    private static final ReentrantLock ARCHIVE_LOCK = new ReentrantLock(true);
     private ArchiveFormat() {}
 
     @FunctionalInterface
@@ -67,27 +70,38 @@ public final class ArchiveFormat {
         default void onBytesWritten(long bytes) {}
     }
 
-    public static synchronized BackupSummary create(Context context, Uri destination, char[] password,
+    public static BackupSummary create(Context context, Uri destination, char[] password,
             boolean encrypted, boolean includeSms, boolean includeCalls) throws Exception {
         return create(context, destination, password, encrypted, includeSms, includeCalls, false);
     }
 
-    public static synchronized BackupSummary create(Context context, Uri destination, char[] password,
+    public static BackupSummary create(Context context, Uri destination, char[] password,
             boolean encrypted, boolean includeSms, boolean includeCalls,
             boolean includeRestrictedMessages) throws Exception {
         return create(context, destination, password, encrypted, includeSms, includeCalls,
                 includeRestrictedMessages, null);
     }
 
-    public static synchronized BackupSummary create(Context context, Uri destination, char[] password,
+    public static BackupSummary create(Context context, Uri destination, char[] password,
             boolean encrypted, boolean includeSms, boolean includeCalls,
             boolean includeRestrictedMessages, BackupProgressListener listener) throws Exception {
         if (destination == null || (encrypted && password == null)) throw new IllegalArgumentException();
         File temp = null;
+        boolean locked = false;
         boolean internal = false;
         BackupSummary summary;
         AttachmentCounts attachments = new AttachmentCounts();
         try {
+            try {
+                while (!ARCHIVE_LOCK.tryLock(100, TimeUnit.MILLISECONDS)) {
+                    if (listener != null) listener.checkCancelled();
+                }
+                locked = true;
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+                throw new InterruptedIOException("backup interrupted");
+            }
+            if (listener != null) listener.checkCancelled();
             checkInterrupted();
             if (includeRestrictedMessages) {
                 SmsAccess.requireReadable(context);
@@ -136,6 +150,7 @@ public final class ArchiveFormat {
             if (failure instanceof StorageFailure) throw failure;
             throw StorageFailure.classify(internal, failure);
         } finally {
+            if (locked) ARCHIVE_LOCK.unlock();
             if (password != null) Arrays.fill(password, '\0');
             if (temp != null) temp.delete();
         }
@@ -173,12 +188,13 @@ public final class ArchiveFormat {
         return prepareRestore(context, source, password, null);
     }
 
-    public static synchronized PreparedRestore prepareRestore(Context context, Uri source, char[] password,
+    public static PreparedRestore prepareRestore(Context context, Uri source, char[] password,
             java.util.function.LongConsumer progress) throws Exception {
         if (source == null || password == null) throw new IllegalArgumentException();
         File stage = null;
         FileInputStream plaintext = null;
         boolean ownershipTransferred = false;
+        ARCHIVE_LOCK.lock();
         try {
             checkInterrupted();
             File cache = context.getCacheDir();
@@ -201,6 +217,7 @@ public final class ArchiveFormat {
         } catch (IOException failure) {
             throw StorageFailure.classify(true, failure);
         } finally {
+            ARCHIVE_LOCK.unlock();
             Arrays.fill(password, '\0');
             if (stage != null) stage.delete();
             if (!ownershipTransferred && plaintext != null) closeStage(plaintext);
@@ -211,13 +228,13 @@ public final class ArchiveFormat {
         try { stage.close(); } catch (IOException ignored) { }
     }
 
-    public static synchronized RestoreEngine.RestoreSummary restore(Context context, Uri source, char[] password)
+    public static RestoreEngine.RestoreSummary restore(Context context, Uri source, char[] password)
             throws Exception {
-        PreparedRestore prepared = prepareRestore(context, source, password);
-        try {
+        ARCHIVE_LOCK.lock();
+        try (PreparedRestore prepared = prepareRestore(context, source, password)) {
             return prepared.restore(context, true, true);
         } finally {
-            prepared.close();
+            ARCHIVE_LOCK.unlock();
         }
     }
 
