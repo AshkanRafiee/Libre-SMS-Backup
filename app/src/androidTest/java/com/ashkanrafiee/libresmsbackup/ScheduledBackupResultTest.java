@@ -153,6 +153,7 @@ public class ScheduledBackupResultTest extends TestCase {
         assertEquals(1, schedule.getInt("last_omitted_attachments", -1));
         assertEquals("scheduled export should visit the MMS only once", 1, provider.mmsVisits);
         assertEquals(1, provider.published);
+        assertEquals(0, provider.retentionScans);
         if (manager != null) assertPosted(manager, context.getString(R.string.backup_saved_with_omissions),
                 BackupSummaryFormatter.omittedAttachments(context, 1));
 
@@ -160,6 +161,7 @@ public class ScheduledBackupResultTest extends TestCase {
         ScheduledBackupReceiver.runOnce(context);
         assertEquals(0, schedule.getInt("last_omitted_attachments", -1));
         assertEquals(2, provider.published);
+        assertEquals(1, provider.retentionScans);
     }
 
     private static void assertPosted(NotificationManager manager, String title, String message) {
