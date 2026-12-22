@@ -49,6 +49,7 @@ public final class RestoreEngine {
     private static final int MMS_INDEX = 3;
     private static final int MMS_CANDIDATES_LOADED = 4;
     private static final int MMS_HEADER_INDEX = 5;
+    private static final int UNDATED_RCS_INDEX = 6;
     private static final OutputStream DIGEST_SINK = new OutputStream() {
         @Override public void write(int value) { }
         @Override public void write(byte[] bytes, int offset, int length) { }
@@ -815,16 +816,31 @@ public final class RestoreEngine {
                     ContentValues sms = new ContentValues();
                     sms.put("address", address);
                     sms.put("body", body);
-                    Long storedDate = row.getAsLong("date");
-                    if (storedDate == null) storedDate = row.getAsLong("timestamp");
-                    if (storedDate == null) storedDate = row.getAsLong("inserted_timestamp");
-                    long date = storedDate == null ? System.currentTimeMillis() : storedDate;
-                    sms.put("date", date < 10_000_000_000L ? date * 1000L : date);
+                    String timestamp = firstString(row, "date", "timestamp", "inserted_timestamp");
+                    if (timestamp != null) {
+                        try {
+                            long date = exactLong(timestamp);
+                            sms.put("date", date < 10_000_000_000L ? Math.multiplyExact(date, 1000L) : date);
+                        } catch (IOException | ArithmeticException invalid) {
+                            result.failed++;
+                            reportProgress(listener, result, total);
+                            continue;
+                        }
+                    }
                     sms.put("read", row.getAsInteger("read") == null ? 1 : row.getAsInteger("read"));
                     sms.put("seen", row.getAsInteger("seen") == null ? 1 : row.getAsInteger("seen"));
                     sms.put("type", row.getAsInteger("type") == null ? Telephony.Sms.MESSAGE_TYPE_INBOX : row.getAsInteger("type"));
+                    // A synthesized time cannot prove identity. Match only within this restore,
+                    // using the source message ID as well as sender, direction and body.
+                    int scope = timestamp == null ? UNDATED_RCS_INDEX : SMS_INDEX;
                     String key = keyFor(sms, true, digest);
-                    if (index.contains(SMS_INDEX, key)) {
+                    if (timestamp == null) {
+                        Object id = row.get("imdn_message_id");
+                        key = id instanceof String && !((String) id).trim().isEmpty()
+                                ? compactKey(new StringBuilder(key).append(id), digest) : null;
+                        sms.put("date", System.currentTimeMillis());
+                    }
+                    if (key != null && index.contains(scope, key)) {
                         result.duplicates++;
                     } else {
                         attachThreadId(resolver, sms, threadIds);
@@ -833,7 +849,7 @@ public final class RestoreEngine {
                             inserted = resolver.insert(Telephony.Sms.CONTENT_URI, sms) != null;
                         } catch (Exception ignored) { }
                         if (inserted) {
-                            index.add(SMS_INDEX, key);
+                            if (key != null) index.add(scope, key);
                             result.rcsAdded++;
                         } else result.failed++;
                     }
@@ -964,7 +980,10 @@ public final class RestoreEngine {
     }
 
     private static long readLong(JsonReader reader) throws IOException {
-        String value = reader.nextString();
+        return exactLong(reader.nextString());
+    }
+
+    private static long exactLong(String value) throws IOException {
         // JsonReader.nextLong can round overflow or fractions through double. Keep exact
         // integral decimal/exponent forms, with bounded work for untrusted numeric strings.
         if (value.length() > 64) throw new IOException("invalid backup integer");

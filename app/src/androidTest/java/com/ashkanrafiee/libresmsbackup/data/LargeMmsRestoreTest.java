@@ -197,6 +197,27 @@ public class LargeMmsRestoreTest extends TestCase {
         }
     }
 
+    public void testUndatedChatsRequireMatchingSourceIdentityToSkip() throws Exception {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return;
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        File archive = File.createTempFile("undated-rcs-", ".json", context.getCacheDir());
+        try (TestMmsProvider provider = new TestMmsProvider(context)) {
+            String chat = "{\"row\":{\"address\":\"+15550100\",\"body\":\"hello\"";
+            String identified = chat + ",\"imdn_message_id\":\"one\"}}";
+            try (OutputStream output = new FileOutputStream(archive)) {
+                writeJson(output, "{\"schema\":2,\"rcs\":{\"chats\":[" + identified + "," + identified
+                        + "," + identified.replace("hello", "different") + "," + chat + "}}," + chat + "}},"
+                        + chat + ",\"timestamp\":\"invalid\"}}]}}");
+            }
+            RestoreEngine.RestoreSummary result = RestoreEngine.restore(provider.wrap(context), archive);
+            assertEquals(4, result.rcsAdded);
+            assertEquals(1, result.duplicates);
+            assertEquals(1, result.failed);
+        } finally {
+            archive.delete();
+        }
+    }
+
     public void testEmptyAndFilteredRowsNeverReachInsert() throws Exception {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return;
         Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
@@ -419,6 +440,7 @@ public class LargeMmsRestoreTest extends TestCase {
         @Override public boolean onCreate() { return true; }
 
         @Override public Cursor query(Uri uri, String[] projection, String selection, String[] args, String order) {
+            if (projection == null && "mms-sms".equals(uri.getAuthority())) projection = new String[]{"_id"};
             if (projection == null) {
                 projection = "addr".equals(uri.getLastPathSegment())
                         ? new String[]{"address", "type", "charset"}
@@ -463,6 +485,11 @@ public class LargeMmsRestoreTest extends TestCase {
         }
 
         @Override public Uri insert(Uri uri, ContentValues values) {
+            if (Telephony.Sms.CONTENT_URI.equals(uri)) {
+                assertNotNull(values.getAsLong("date"));
+                assertNotNull(values.getAsString("body"));
+                return Uri.withAppendedPath(uri, "1");
+            }
             if (Telephony.Mms.CONTENT_URI.equals(uri)) {
                 message = new ContentValues(values);
                 String kind = values.getAsString(Telephony.Mms.MESSAGE_TYPE);
