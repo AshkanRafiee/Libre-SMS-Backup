@@ -1,0 +1,5 @@
+<resources>
+    <string name="manual_backup_interrupted">Backup interrupted. Start a new backup.</string>
+    <string name="manual_backup_timeout">Backup timed out. Start a new backup.</string>
+    <string name="manual_backup_failed">Manual backup failed</string>
+</resources>

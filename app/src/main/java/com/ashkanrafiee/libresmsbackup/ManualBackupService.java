@@ -1,0 +1,309 @@
+package com.ashkanrafiee.libresmsbackup;
+
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.app.Service;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.ServiceInfo;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Handler;
+import android.os.IBinder;
+import android.os.Looper;
+import android.os.PowerManager;
+import android.os.SystemClock;
+
+import com.ashkanrafiee.libresmsbackup.archive.ArchiveFormat;
+
+import java.util.Arrays;
+import java.util.UUID;
+import java.util.concurrent.CancellationException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+public final class ManualBackupService extends Service {
+    private static final String CHANNEL = "manual_backups";
+    private static final String IN_PROGRESS = "manual_in_progress";
+    private static final int PROGRESS = 404, RESULT = 405;
+    private static final long LIMIT = TimeUnit.HOURS.toMillis(6);
+    private static final Handler MAIN = new Handler(Looper.getMainLooper());
+
+    static final class State {
+        private final Run owner;
+        final boolean running, cancellable, success;
+        final String message;
+        final int omitted, completed, total;
+
+        private State(Run owner, boolean cancellable, boolean success, String message,
+              int omitted, int completed, int total) {
+            this.owner = owner;
+            this.running = owner != null;
+            this.cancellable = cancellable;
+            this.success = success;
+            this.message = message;
+            this.omitted = omitted;
+            this.completed = completed;
+            this.total = total;
+        }
+    }
+
+    static volatile State state;
+    static volatile Runnable listener;
+    private Run run;
+    private PowerManager.WakeLock wakeLock;
+    private final Runnable timeout = () -> stopRun(R.string.manual_backup_timeout);
+
+    // Main thread owns lifecycle and UI state. Only the worker can claim publication.
+    private static final class Run {
+        final String id = UUID.randomUUID().toString();
+        final AtomicBoolean cancellable = new AtomicBoolean(true);
+        final Uri folder;
+        final boolean encrypted, sms, calls, restricted;
+        final String cancelling;
+        volatile int stopped;
+        State saved;
+        ManualBackupService service;
+
+        Run(Context context) {
+            folder = ScheduleManager.folder(context);
+            encrypted = BackupOptions.encrypted(context);
+            sms = BackupOptions.includeSms(context);
+            calls = BackupOptions.includeCalls(context);
+            restricted = BackupOptions.includeRestrictedMessages(context);
+            cancelling = context.getString(R.string.backup_cancelling);
+        }
+    }
+
+    static void start(Context context) throws Exception {
+        if (state != null && state.running) return;
+        Run next = new Run(context);
+        Intent intent = new Intent(context, ManualBackupService.class).setAction(next.id);
+        if (context.startForegroundService(intent) == null) throw new IllegalStateException();
+        ScheduleManager.prefs(context).edit().putLong("manual_last_attempt", System.currentTimeMillis())
+                .putBoolean(IN_PROGRESS, true).remove("manual_last_error").apply();
+        update(new State(next, true, false, context.getString(R.string.status_backing_up), 0, 0, 0));
+    }
+
+    static void recover(Context context) {
+        if ((state != null && state.running) || !ScheduleManager.prefs(context).getBoolean(IN_PROGRESS, false)) return;
+        String message = context.getString(R.string.manual_backup_interrupted);
+        ScheduleManager.prefs(context).edit().remove(IN_PROGRESS).putString("manual_last_error", message).apply();
+        update(failure(message));
+    }
+
+    static void cancel() {
+        Run active = state == null ? null : state.owner;
+        if (active == null || !active.cancellable.compareAndSet(true, false)) return;
+        active.stopped = R.string.backup_cancelled;
+        update(new State(active, false, false, active.cancelling, 0, state.completed, state.total));
+        if (active.service != null) active.service.notifyUser(PROGRESS, state);
+    }
+
+    private static void update(State value) {
+        state = value;
+        MAIN.post(() -> {
+            Runnable callback = listener;
+            if (state == value && callback != null) callback.run();
+        });
+    }
+
+    @Override protected void attachBaseContext(Context base) {
+        super.attachBaseContext(LocaleHelper.wrap(base));
+    }
+
+    @Override public IBinder onBind(Intent intent) { return null; }
+
+    @Override public int onStartCommand(Intent intent, int flags, int startId) {
+        String action = intent == null ? null : intent.getAction();
+        Run active = state == null ? null : state.owner;
+        if (active == null) {
+            stopSelf(startId);
+        } else if (("cancel:" + active.id).equals(action)) {
+            cancel();
+        } else if (active.id.equals(action) && run == null) {
+            run = active;
+            run.service = this;
+            try {
+                NotificationManager manager = getSystemService(NotificationManager.class);
+                manager.createNotificationChannel(new NotificationChannel(CHANNEL,
+                        getString(R.string.status_manual_backup), NotificationManager.IMPORTANCE_LOW));
+                Notification progress = notification(state);
+                if (Build.VERSION.SDK_INT >= 29)
+                    startForeground(PROGRESS, progress, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC);
+                else startForeground(PROGRESS, progress);
+                wakeLock = getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,
+                        getPackageName() + ":ManualBackup");
+                wakeLock.setReferenceCounted(false);
+                wakeLock.acquire(LIMIT);
+                MAIN.postDelayed(timeout, LIMIT);
+                Run current = run;
+                new Thread(() -> export(current), "ManualBackup").start();
+            } catch (RuntimeException error) {
+                finish(run, failure(getString(R.string.error_generic)));
+            }
+        }
+        return START_NOT_STICKY;
+    }
+
+    private void export(Run current) {
+        Uri partial = null;
+        char[] secret = null;
+        State result;
+        int fallback = R.string.error_no_destination;
+        try {
+            Progress progress = new Progress(current);
+            progress.checkCancelled();
+            partial = ScheduleManager.newBackupFile(this, current.folder, current.encrypted);
+            progress.checkCancelled();
+            if (current.encrypted) {
+                fallback = R.string.encryption_password_missing;
+                secret = EncryptionPassword.load(this);
+                if (secret == null) throw new IllegalStateException();
+            }
+            fallback = R.string.error_generic;
+            ArchiveFormat.BackupSummary summary;
+            try {
+                summary = ArchiveFormat.create(this, partial, secret, current.encrypted,
+                        current.sms, current.calls, current.restricted, progress);
+            } finally {
+                if (secret != null) Arrays.fill(secret, '\0');
+            }
+            if (!current.cancellable.compareAndSet(true, false)) throw new CancellationException();
+            progress.post(getString(R.string.backup_progress_saving), false);
+            State saved = new State(null, false, true, BackupSummaryFormatter.format(this, summary),
+                    summary.omittedAttachments, 0, 0);
+            ScheduleManager.publishBackupFile(this, partial, () -> current.stopped != 0);
+            partial = null;
+            result = saved;
+            MAIN.post(() -> {
+                if (run != current) return;
+                current.saved = saved;
+                ScheduleManager.prefs(this).edit().putLong("manual_last_success", System.currentTimeMillis())
+                        .putInt("manual_last_omitted_attachments", summary.omittedAttachments)
+                        .remove(IN_PROGRESS).remove("manual_last_error").apply();
+            });
+            try { ScheduleManager.prune(this, current.folder, () -> current.stopped != 0); }
+            catch (Exception ignored) { }
+        } catch (Exception error) {
+            String detail = BackupFailure.message(this, error);
+            if (error instanceof SmsAccess.RestrictedException) fallback = R.string.error_sms_restricted;
+            if (error instanceof CancellationException) fallback = R.string.backup_cancelled;
+            result = failure(detail == null ? getString(fallback) : detail);
+        } finally {
+            ScheduledBackupReceiver.deleteDestination(this, partial);
+        }
+        State outcome = result;
+        MAIN.post(() -> finish(current, outcome));
+    }
+
+    private static State failure(String message) {
+        return new State(null, false, false, message, 0, 0, 0);
+    }
+
+    @Override public void onTimeout(int startId, int fgsType) { timeout.run(); }
+
+    @Override public void onDestroy() {
+        stopRun(R.string.manual_backup_interrupted);
+        super.onDestroy();
+    }
+
+    private void stopRun(int reason) {
+        if (run == null) return;
+        run.stopped = reason;
+        run.cancellable.set(false);
+        finish(run, run.saved == null ? failure(getString(reason)) : run.saved);
+    }
+
+    private void finish(Run current, State result) {
+        if (run != current) return;
+        MAIN.removeCallbacks(timeout);
+        if (wakeLock != null && wakeLock.isHeld()) wakeLock.release();
+        if (!result.success) {
+            if (current.stopped != 0) result = failure(getString(current.stopped));
+            ScheduleManager.prefs(this).edit().remove(IN_PROGRESS).putString("manual_last_error", result.message).apply();
+        }
+        current.service = null;
+        run = null;
+        stopForeground(STOP_FOREGROUND_REMOVE);
+        stopSelf();
+        update(result);
+        notifyUser(RESULT, result);
+    }
+
+    private final class Progress implements ArchiveFormat.BackupProgressListener {
+        private final Run current;
+        private int completed, total;
+        private long bytes, lastUpdate;
+
+        Progress(Run current) { this.current = current; }
+
+        @Override public void checkCancelled() {
+            if (current.stopped != 0) throw new CancellationException();
+        }
+
+        @Override public void onBytesWritten(long value) {
+            bytes = value;
+            report(false);
+        }
+
+        @Override public void onProgress(int count, int records) {
+            completed = count;
+            total = records;
+            report(count == records || count == 0);
+        }
+
+        private void report(boolean force) {
+            checkCancelled();
+            long now = SystemClock.uptimeMillis();
+            if (!force && now - lastUpdate < 500) return;
+            lastUpdate = now;
+            String message = getString(R.string.backup_progress, completed, total);
+            if (bytes >= 1 << 20) message += "\n" + getString(R.string.backup_progress_bytes, bytes >> 20);
+            if (completed == total) message += "\n" + getString(R.string.backup_progress_saving);
+            post(message, true);
+        }
+
+        private void post(String message, boolean cancellable) {
+            State next = new State(current, cancellable, false, message, 0, completed, total);
+            MAIN.post(() -> {
+                if (run != current || current.stopped != 0) return;
+                update(next);
+                notifyUser(PROGRESS, next);
+            });
+        }
+    }
+
+    private void notifyUser(int id, State value) {
+        try {
+            NotificationManager manager = getSystemService(NotificationManager.class);
+            if (manager.areNotificationsEnabled()) manager.notify(id, notification(value));
+        } catch (SecurityException ignored) { } // Permission may change during export.
+    }
+
+    private Notification notification(State value) {
+        Intent open = new Intent(this, MainActivity.class)
+                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        Notification.Builder builder = new Notification.Builder(this, CHANNEL)
+                .setSmallIcon(R.drawable.ic_notification).setVisibility(Notification.VISIBILITY_PRIVATE)
+                .setContentIntent(PendingIntent.getActivity(this, PROGRESS, open, PendingIntent.FLAG_IMMUTABLE))
+                .setContentText(value.message).setStyle(new Notification.BigTextStyle().bigText(value.message));
+        if (!value.running) {
+            int title = R.string.manual_backup_failed;
+            if (value.success) title = value.omitted == 0 ? R.string.notice_backup_complete_title
+                    : R.string.backup_saved_with_omissions;
+            else if (value.message.equals(getString(R.string.backup_cancelled))) title = R.string.status_manual_backup;
+            return builder.setContentTitle(getString(title)).setAutoCancel(true).build();
+        }
+        if (Build.VERSION.SDK_INT >= 31) builder.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE);
+        if (value.cancellable) {
+            Intent cancel = new Intent(this, ManualBackupService.class).setAction("cancel:" + run.id);
+            builder.addAction(new Notification.Action.Builder(null, getString(R.string.action_cancel),
+                    PendingIntent.getService(this, PROGRESS, cancel, PendingIntent.FLAG_IMMUTABLE)).build());
+        }
+        return builder.setContentTitle(getString(R.string.status_manual_backup)).setOngoing(true)
+                .setOnlyAlertOnce(true).setProgress(value.total, value.completed, value.total == 0).build();
+    }
+}
