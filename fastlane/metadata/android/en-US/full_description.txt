@@ -5,10 +5,10 @@ Back up your SMS, available MMS, and call history without giving the app interne
 • Restore older backups too. New encrypted backups require version 1.2.0 or later to restore.
 • See what’s new in About, even offline.
 • Back up automatically: schedule daily, weekly, or monthly runs at a time you choose.
-• Keep all backups, the newest sets, or the latest backup for each day, week, and month within periods you choose. The app skips cleanup whenever a backup omits attachments.
+• Keep all backups, the newest sets, or the latest backup for each day, week, and month within periods you choose. Older backups are kept if attachments are omitted, Android may be hiding SMS, or MMS access is unavailable.
 • Protect new backups with a password: AES-256-GCM encryption is optional and off by default. Keep the original password to restore an encrypted archive.
 • Restore the records you need: choose messages, calls, or both. The app checks encrypted archives before writing any records and skips detected duplicates.
 
 Choose a local folder to work entirely offline. Libre SMS Backup has no internet permission and does not upload files. A cloud-backed folder may sync through its own provider.
 
-Android may require Libre SMS Backup to temporarily become your default SMS app for restricted messages or SMS/MMS restore. Incoming MMS is not handled while it holds that role. Scheduled backups pause while restricted messages are selected. RCS support is device-dependent; compatible text restores as SMS, not as RCS.
+Android may require Libre SMS Backup to temporarily become your default SMS app for restricted messages or SMS/MMS restore. Incoming MMS is not handled while it holds that role. Allow notifications for a reminder to switch back. Scheduled backups pause while restricted messages are selected. RCS support is device-dependent; compatible text restores as SMS, not as RCS.

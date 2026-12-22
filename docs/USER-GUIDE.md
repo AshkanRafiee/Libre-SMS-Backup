@@ -29,7 +29,7 @@ Selecting **Restricted messages** turns off scheduled backups. When you deselect
 
 **Backup retention** controls what the app keeps in your selected folder. Keep the newest sets (five by default), keep all sets, or choose separate day, week, and month windows. With a 7-day, 4-week, 3-month policy, the app keeps the newest available backup in each covered day, week, and month. These periods can overlap and empty periods don't create copies.
 
-After a successful backup, the app tries to remove matching archives outside the policy. If a manual or scheduled backup reports omitted attachments, the app skips cleanup for that run. A later backup can still trigger cleanup. Copy any archive you want to preserve to another folder.
+After a successful backup, the app tries to remove matching archives outside the policy. It skips cleanup for that run if attachments were omitted, the MMS provider was unavailable, or Android restricted message access and returned no SMS. If you see **Check message access**, compare the saved message counts with your messaging app before relying on the backup. A later backup can still trigger cleanup. Copy any archive you want to preserve to another folder.
 
 ## Passwords and archives
 
@@ -53,7 +53,7 @@ New backups can contain up to 32 GiB of encoded data with or without encryption.
 
 An MMS is reported as unrestored if its attachment data is missing or its incoming group conversation cannot be recreated. Backups can preserve group conversation information when the source phone makes it available. Keep the original archive if any messages could not be restored.
 
-**Switch back to your regular SMS app when done.** Libre SMS Backup does not handle incoming MMS while it is the default SMS app. Avoid the temporary switch when you're expecting MMS. The app guides you back to Android's default-app settings.
+**Switch back to your regular SMS app after backup or restore.** Libre SMS Backup does not handle incoming MMS while it is the default SMS app. Avoid the temporary switch when you're expecting MMS. Allow notifications for a reminder to switch back. The app guides you back to Android's default-app settings.
 
 ## Display, help, and privacy
 

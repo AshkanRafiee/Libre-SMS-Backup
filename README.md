@@ -30,7 +30,7 @@ Large backups save directly to your chosen folder, including on an SD card. Rest
 | Feature | What you can do |
 | --- | --- |
 | **Scheduled backups** | Choose a time for daily, weekly, or monthly backups. Keep messages, call logs, or both. |
-| **Automatic retention** | Keep all backups, the newest sets, or one per day, week, and month for periods you choose. The app skips cleanup whenever a backup omits attachments. |
+| **Automatic retention** | Keep all backups, the newest sets, or one per day, week, and month for periods you choose. The app keeps older backups if attachments are omitted, Android may be hiding SMS, or MMS access is unavailable. |
 | **Restore without starting over** | Restore just messages, just calls, or both. The app checks encrypted archives before writing any records and skips detected duplicates. |
 
 ## A look inside
@@ -43,6 +43,6 @@ Large backups save directly to your chosen folder, including on an SD card. Rest
 
 ## Before you start
 
-Requires **Android 8.0+**. SMS/MMS restore may need the default SMS role temporarily; incoming MMS isn't handled while Libre SMS Backup holds it. Restricted-message backups pause scheduling, and RCS coverage depends on your device. See the [user guide](docs/USER-GUIDE.md) before switching phones or resetting one. Find what’s new in **About**, even offline.
+Requires **Android 8.0+**. Restricted-message backups and SMS/MMS restore may temporarily require making Libre SMS Backup your default SMS app. It can’t receive MMS while it’s the default. Allow notifications for a reminder to switch back. Restricted-message backups pause scheduling, and RCS coverage depends on your device. See the [user guide](docs/USER-GUIDE.md) before switching phones or resetting one. Find what’s new in **About**, even offline.
 
 [Privacy policy](PRIVACY.md) · [GPL‑3.0 license](LICENSE) · [Report an issue](https://github.com/AshkanRafiee/Libre-SMS-Backup/issues)
