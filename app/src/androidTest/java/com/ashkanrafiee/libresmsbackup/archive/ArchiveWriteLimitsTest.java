@@ -54,6 +54,17 @@ public class ArchiveWriteLimitsTest extends TestCase {
         if (provider != null && provider.attachment != null) provider.attachment.delete();
     }
 
+    public void testAccessWarningOnlyForRequestedMessages() throws Exception {
+        if (context == null) return;
+        provider.sms = row(new String[]{"body"}, "visible");
+        assertTrue(create().checkAccess);
+        provider.calls = new MatrixCursor(new String[]{"number"});
+        assertFalse(createWithProgress(false, true).checkAccess);
+        provider.sms = row(new String[]{"body"}, "visible");
+        provider.mmsRows = new MatrixCursor(new String[]{"_id"});
+        assertFalse(create().checkAccess);
+    }
+
     public void testProviderNumericMetadataRoundTrips() throws Exception {
         if (context == null) return;
         provider.sms = row(new String[]{"date", "read", "date_sent"}, "10.0", "", 1.25);

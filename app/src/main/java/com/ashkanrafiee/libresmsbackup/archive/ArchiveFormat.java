@@ -12,6 +12,7 @@ import android.util.JsonReader;
 import android.util.JsonToken;
 import android.util.JsonWriter;
 
+import com.ashkanrafiee.libresmsbackup.SmsAccess;
 import com.ashkanrafiee.libresmsbackup.data.RestoreEngine;
 import com.ashkanrafiee.libresmsbackup.data.RestoreEngine.RowKind;
 
@@ -89,7 +90,7 @@ public final class ArchiveFormat {
         try {
             checkInterrupted();
             if (includeRestrictedMessages) {
-                com.ashkanrafiee.libresmsbackup.SmsAccess.requireReadable(context);
+                SmsAccess.requireReadable(context);
             }
             // Only unpublished documents are safe to truncate before export succeeds.
             internal = !isPartial(context, destination);
@@ -120,7 +121,8 @@ public final class ArchiveFormat {
                 checkInterrupted();
                 json.endObject();
                 json.flush();
-                summary = new BackupSummary(smsCount, callCount, mmsCount, rcsCount, attachments.omitted);
+                boolean checkAccess = includeSms && (mms == null || (smsCount == 0 && SmsAccess.isRestricted(context)));
+                summary = new BackupSummary(smsCount, callCount, mmsCount, rcsCount, attachments.omitted, checkAccess);
                 // Closing JsonWriter also finalizes the encrypted payload.
             }
             checkInterrupted();
@@ -787,12 +789,15 @@ public final class ArchiveFormat {
         public final int mmsCount;
         public final int rcsCount;
         public final int omittedAttachments;
-        BackupSummary(int smsCount, int callCount, int mmsCount, int rcsCount, int omittedAttachments) {
+        public final boolean checkAccess;
+        BackupSummary(int smsCount, int callCount, int mmsCount, int rcsCount, int omittedAttachments,
+                boolean checkAccess) {
             this.smsCount = smsCount;
             this.callCount = callCount;
             this.mmsCount = mmsCount;
             this.rcsCount = rcsCount;
             this.omittedAttachments = omittedAttachments;
+            this.checkAccess = checkAccess;
         }
     }
 
