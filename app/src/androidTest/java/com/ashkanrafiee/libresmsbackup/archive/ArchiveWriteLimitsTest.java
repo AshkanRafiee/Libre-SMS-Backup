@@ -73,7 +73,7 @@ public class ArchiveWriteLimitsTest extends TestCase {
         if (context == null) return;
         provider.sms = row(new String[]{"date", "read", "date_sent"}, "10.0", "", 1.25);
         provider.calls = row(new String[]{"date", "duration", "numbertype", "features"}, "3e1", 5.0, "", "unknown");
-        provider.mmsRows = row(new String[]{"_id", "date"}, 1L, "");
+        provider.mmsRows = row(new String[]{"_id", "date"}, 1L, "12.0");
         provider.parts = new MatrixCursor(new String[]{"_id"});
         assertEquals(1, createWithProgress(true, true).callCount);
     }
@@ -91,6 +91,15 @@ public class ArchiveWriteLimitsTest extends TestCase {
             } catch (IOException expected) { }
             assertTrue(Arrays.equals(original, Files.readAllBytes(provider.archive.toPath())));
         }
+        provider.sms = new MatrixCursor(new String[]{"body"});
+        provider.mmsRows = row(new String[]{"_id", "date"}, 1L, "");
+        try {
+            create();
+            fail("malformed MMS date lost its duplicate identity");
+        } catch (IOException expected) {
+            assertEquals("invalid MMS date", expected.getMessage());
+        }
+        assertTrue(Arrays.equals(original, Files.readAllBytes(provider.archive.toPath())));
     }
 
     public void testLimitsCountExportedColumnsOnly() throws Exception {

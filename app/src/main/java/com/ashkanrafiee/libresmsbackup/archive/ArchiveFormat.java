@@ -408,6 +408,10 @@ public final class ArchiveFormat {
                 int dateIndex = messages.getColumnIndex("date");
                 Long date = dateIndex < 0 || messages.isNull(dateIndex) ? null
                         : providerInteger(messages, dateIndex, RowKind.MMS, "date");
+                // A provider-generated date on import would change the duplicate key on every restore.
+                if (date == null && dateIndex >= 0 && !messages.isNull(dateIndex)) {
+                    throw new IOException("invalid MMS date");
+                }
                 if (date != null) {
                     long dateMs = mmsSecondsToMillis(date);
                     metadata.add(",\"dateMs\":".length() + Long.toString(dateMs).length());
