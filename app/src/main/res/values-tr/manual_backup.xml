@@ -1,0 +1,5 @@
+<resources>
+    <string name="manual_backup_interrupted">Yedekleme kesintiye uğradı. Yeni bir yedekleme başlatın.</string>
+    <string name="manual_backup_timeout">Yedekleme zaman aşımına uğradı. Yeni bir yedekleme başlatın.</string>
+    <string name="manual_backup_failed">Manuel yedekleme başarısız oldu</string>
+</resources>

@@ -1,0 +1,5 @@
+<resources>
+    <string name="manual_backup_interrupted">Se interrumpió la copia de seguridad. Inicia una nueva.</string>
+    <string name="manual_backup_timeout">Se agotó el tiempo para la copia de seguridad. Inicia una nueva.</string>
+    <string name="manual_backup_failed">Falló la copia de seguridad manual</string>
+</resources>

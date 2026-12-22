@@ -1,0 +1,5 @@
+<resources>
+    <string name="manual_backup_interrupted">انقطع النسخ الاحتياطي. ابدأ نسخة احتياطية جديدة.</string>
+    <string name="manual_backup_timeout">انتهت مهلة النسخ الاحتياطي. ابدأ نسخة احتياطية جديدة.</string>
+    <string name="manual_backup_failed">فشل النسخ الاحتياطي اليدوي</string>
+</resources>

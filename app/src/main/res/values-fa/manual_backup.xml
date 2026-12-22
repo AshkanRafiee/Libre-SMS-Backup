@@ -1,0 +1,5 @@
+<resources>
+    <string name="manual_backup_interrupted">پشتیبان‌گیری قطع شد. دوباره پشتیبان بگیرید.</string>
+    <string name="manual_backup_timeout">مهلت پشتیبان‌گیری به پایان رسید. دوباره پشتیبان بگیرید.</string>
+    <string name="manual_backup_failed">پشتیبان‌گیری دستی ناموفق بود</string>
+</resources>

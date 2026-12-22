@@ -1,0 +1,5 @@
+<resources>
+    <string name="manual_backup_interrupted">Sauvegarde interrompue. Lancez une nouvelle sauvegarde.</string>
+    <string name="manual_backup_timeout">Délai de sauvegarde dépassé. Lancez une nouvelle sauvegarde.</string>
+    <string name="manual_backup_failed">Échec de la sauvegarde manuelle</string>
+</resources>

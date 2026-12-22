@@ -1,0 +1,5 @@
+<resources>
+    <string name="manual_backup_interrupted">备份已中断。请重新开始备份。</string>
+    <string name="manual_backup_timeout">备份超时。请重新开始备份。</string>
+    <string name="manual_backup_failed">手动备份失败</string>
+</resources>

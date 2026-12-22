@@ -1,0 +1,5 @@
+<resources>
+    <string name="manual_backup_interrupted">Backup unterbrochen. Starte ein neues Backup.</string>
+    <string name="manual_backup_timeout">Zeitlimit für das Backup erreicht. Starte ein neues Backup.</string>
+    <string name="manual_backup_failed">Manuelles Backup fehlgeschlagen</string>
+</resources>
