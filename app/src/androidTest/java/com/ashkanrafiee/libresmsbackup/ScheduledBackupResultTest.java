@@ -95,8 +95,30 @@ public class ScheduledBackupResultTest extends TestCase {
         });
     }
 
+    public void testOverlappingPruneSkipsLivePartialEvenAfterClockChange() throws Exception {
+        withProvider(false, (context, provider, manager) -> {
+            Uri partial = ScheduleManager.newBackupFile(context);
+            try {
+                provider.children = new Object[][] {
+                        {"partial", "sms-backup-20200101-000000.lsb.partial", "application/octet-stream"},
+                        {"abandoned", "sms-backup-20200101-000000-1.lsb.enc.partial", "application/octet-stream"}
+                };
+                ScheduleManager.prune(context);
+                assertEquals(1, provider.deleted);
+                assertEquals("abandoned", DocumentsContract.getDocumentId(provider.lastDeleted));
+            } finally {
+                ScheduledBackupReceiver.deleteDestination(context, partial);
+            }
+            // Simulate failed provider deletion leaving the same partial behind.
+            provider.children = new Object[][] {provider.children[0]};
+            ScheduleManager.prune(context);
+            assertEquals(3, provider.deleted);
+            assertEquals(partial, provider.lastDeleted);
+        });
+    }
+
     private interface Scenario {
-        void run(Context context, TestProvider provider, NotificationManager manager);
+        void run(Context context, TestProvider provider, NotificationManager manager) throws Exception;
     }
 
     private static void withProvider(boolean notifications, Scenario scenario) throws Exception {

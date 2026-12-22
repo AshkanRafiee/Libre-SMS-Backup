@@ -11,7 +11,6 @@ import android.content.BroadcastReceiver;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
-import android.provider.DocumentsContract;
 
 import com.ashkanrafiee.libresmsbackup.archive.ArchiveFormat;
 import com.ashkanrafiee.libresmsbackup.archive.ArchiveCrypto;
@@ -144,10 +143,7 @@ public final class ScheduledBackupReceiver extends BroadcastReceiver {
 
     static void deleteDestination(Context context, Uri destination) {
         if (destination == null) return;
-        try {
-            if (DocumentsContract.deleteDocument(context.getContentResolver(), destination)) return;
-        } catch (Exception ignored) { }
-        try { context.getContentResolver().delete(destination, null, null); } catch (Exception ignored) { }
+        ScheduleManager.deleteDestination(context, destination);
     }
 
     private static void fail(Context context, String message, String action) {

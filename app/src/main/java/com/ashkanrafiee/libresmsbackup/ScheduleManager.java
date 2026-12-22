@@ -195,7 +195,11 @@ final class ScheduleManager {
         return newBackupFile(context, folder(context), BackupOptions.encrypted(context));
     }
 
-    static Uri newBackupFile(Context context, Uri folder, boolean encrypted) throws IOException {
+    // Both export workers share this monitor for folder mutations, never for streaming.
+    // A long export or clock change can make a live partial look stale.
+    private static final Set<Uri> activePartials = new HashSet<>();
+
+    static synchronized Uri newBackupFile(Context context, Uri folder, boolean encrypted) throws IOException {
         if (folder == null) throw new IOException("backup folder not configured");
         String base = "sms-backup-" + new java.text.SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(new Date());
         String extension = encrypted
@@ -210,6 +214,7 @@ final class ScheduleManager {
             Uri result = DocumentsContract.createDocument(context.getContentResolver(), parent,
                     "application/octet-stream", name);
             if (result == null) throw new IOException("cannot create backup file");
+            activePartials.add(result);
             return result;
         } catch (SecurityException | IllegalArgumentException e) {
             throw new IOException("backup folder is no longer accessible", e);
@@ -220,7 +225,7 @@ final class ScheduleManager {
         return publishBackupFile(context, partial, () -> false);
     }
 
-    static Uri publishBackupFile(Context context, Uri partial, BooleanSupplier cancelled) throws IOException {
+    static synchronized Uri publishBackupFile(Context context, Uri partial, BooleanSupplier cancelled) throws IOException {
         if (partial == null) throw new IOException("backup file missing");
         String current;
         try (Cursor cursor = context.getContentResolver().query(partial,
@@ -236,17 +241,35 @@ final class ScheduleManager {
             Uri published = DocumentsContract.renameDocument(context.getContentResolver(), partial,
                     current.substring(0, current.length() - ".partial".length()));
             if (published == null) throw new IOException("cannot publish backup file");
+            activePartials.remove(partial);
             return published;
         } catch (SecurityException | IllegalArgumentException e) {
             throw new IOException("backup folder is no longer accessible", e);
         }
     }
 
+    static synchronized void deleteDestination(Context context, Uri destination) {
+        activePartials.remove(destination);
+        try {
+            if (DocumentsContract.deleteDocument(context.getContentResolver(), destination)) return;
+        } catch (Exception ignored) { }
+        try { context.getContentResolver().delete(destination, null, null); } catch (Exception ignored) { }
+    }
+
+    // Same document may be reachable through different tree grants.
+    private static boolean isActive(Uri folder, String documentId) {
+        for (Uri partial : activePartials) {
+            if (partial.getAuthority().equals(folder.getAuthority())
+                    && DocumentsContract.getDocumentId(partial).equals(documentId)) return true;
+        }
+        return false;
+    }
+
     static void prune(Context context) {
         prune(context, folder(context), () -> false);
     }
 
-    static void prune(Context context, Uri folder, BooleanSupplier cancelled) {
+    static synchronized void prune(Context context, Uri folder, BooleanSupplier cancelled) {
         if (folder == null || cancelled.getAsBoolean()) return;
         Uri children;
         try { children = DocumentsContract.buildChildDocumentsUriUsingTree(folder, DocumentsContract.getTreeDocumentId(folder)); }
@@ -274,7 +297,9 @@ final class ScheduleManager {
                 catch (DateTimeParseException ignored) { continue; }
                 String documentId = cursor.getString(id);
                 if (match.group(3) != null) {
-                    if (timestamp.isBefore(now.minusHours(1))) stalePartials.add(documentId);
+                    if (timestamp.isBefore(now.minusHours(1)) && !isActive(folder, documentId)) {
+                        stalePartials.add(documentId);
+                    }
                     continue;
                 }
                 String set = match.group(1);
