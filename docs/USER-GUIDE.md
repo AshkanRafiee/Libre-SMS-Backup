@@ -6,6 +6,12 @@
 2. Choose a **Backup location**. Manual and scheduled backups use the same folder. Pick local storage for offline use; a cloud-backed folder can sync through its provider even though the app has no internet permission.
 3. For password protection, turn on **Encryption** before making a backup. Tap **Back up now** and check the result.
 
+### While a manual backup runs
+
+You can switch apps or turn off the screen. Allow notifications to follow progress, cancel before the final save, and see the result when the backup finishes. Notifications are optional. You can also reopen the app to check progress or cancel.
+
+If the app reports an interruption or timeout, tap **Back up now** to start a new backup. An unfinished backup cannot resume. Check the result before relying on the new copy.
+
 ### What gets saved
 
 - **Messages:** SMS and any MMS the device exposes. Attachments the device lists but the app cannot read, or that are larger than 64 MiB, are left out and counted in the backup result. MMS with missing attachments may not restore. The app cannot count attachments the device does not list.
@@ -21,7 +27,9 @@ Allow notifications for Libre SMS Backup and keep its **Automatic backups** noti
 
 Selecting **Restricted messages** turns off scheduled backups. When you deselect it, the app can restore the previous schedule. Check the next run after changing this setting or moving the backup folder.
 
-**Backup retention** controls what the app keeps in your selected folder. Keep the newest sets (five by default), keep all sets, or choose separate day, week, and month windows. With a 7-day, 4-week, 3-month policy, the app keeps the newest available backup in each covered day, week, and month. These periods can overlap and empty periods don't create copies. After a successful backup, the app tries to remove matching archives outside the policy. Keep any archive you want to preserve separately in another folder.
+**Backup retention** controls what the app keeps in your selected folder. Keep the newest sets (five by default), keep all sets, or choose separate day, week, and month windows. With a 7-day, 4-week, 3-month policy, the app keeps the newest available backup in each covered day, week, and month. These periods can overlap and empty periods don't create copies.
+
+After a successful backup, the app tries to remove matching archives outside the policy. If a manual or scheduled backup reports omitted attachments, the app skips cleanup for that run. A later backup can still trigger cleanup. Copy any archive you want to preserve to another folder.
 
 ## Passwords and archives
 
@@ -29,7 +37,9 @@ Each backup is a versioned Libre SMS Backup archive. An unencrypted `.lsb` can b
 
 Encryption is off by default. Turning it on or off only affects future backups. Keep the original password separately from the archive: a different phone cannot retrieve it for you, and the project cannot recover it. Clearing app data removes the app's settings and saved password but does not remove the archives from your chosen folder.
 
-Backups are written directly to your selected folder. Some internal space is still needed to process individual attachments. A file ending in `.partial` is unfinished. You can cancel a manual backup before it finishes saving, or cancel the check before importing. If a storage location limits the size of one file, try a different location even if plenty of space is free.
+If the app cannot read the saved password, cancelling the password prompt leaves encryption on. Enter a password before trying another encrypted backup. Existing archives still require their original passwords.
+
+Backups are written directly to your selected folder. Some internal space is still needed to process individual attachments. A file ending in `.partial` is unfinished. You can cancel the check before importing. If a storage location limits the size of one file, try a different location even if plenty of space is free.
 
 New backups can contain up to 32 GiB of encoded data with or without encryption. Attachments take about a third more space in the archive than the original files. A backup also fails if a single field reaches 4 MiB once encoded, a record exceeds 8 MiB or 1,024 fields, or an MMS has more than 8 MiB of information apart from its attachment files or more than 4,096 parts and address entries combined. If a record exceeds a limit, no new backup is saved.
 

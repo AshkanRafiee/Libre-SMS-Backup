@@ -1,6 +1,6 @@
 # Libre SMS Backup privacy policy
 
-**Effective date: 2026-12-17**
+**Effective date: 2026-12-22**
 
 Libre SMS Backup is local-first software. It does not operate an account,
 analytics service, advertising service, cloud backend, or network upload path.
@@ -14,6 +14,14 @@ uses that data on the device to create or restore the archive you selected. It
 does not send message bodies, phone numbers, contacts, call records, passwords,
 or archive contents to the project or any third party.
 
+## Manual backups
+
+Android’s `dataSync` foreground service type lets a manual backup continue when
+you switch apps. A temporary partial wake lock keeps the processor running
+with the screen off. Neither grants internet access. Optional notifications
+show progress and results, including record counts, and let you cancel the backup.
+Your Android settings control what appears on the lock screen.
+
 ## Issue reports
 
 From the About screen, you may create an issue report. Before sharing, the app
@@ -25,6 +33,8 @@ paths, or unique device identifiers. You can
 also choose to share only the report template without diagnostics. Nothing is
 sent automatically; the email or sharing app you choose controls what leaves
 the device, including any text you add.
+
+## Backup storage
 
 You choose the backup destination through Android's Storage Access Framework.
 That destination may be local storage or a cloud-backed document provider. Any
@@ -41,7 +51,8 @@ can contain readable messages if encryption is off.
 Encryption is optional and off by default. When enabled, the password is used
 to protect archives and an Android Keystore-wrapped value may be retained on
 the device so scheduled backups can run. The password is not stored as plain
-text. The project cannot recover a forgotten password or encrypted archive.
+text. Cancelling the prompt to re-enter an unavailable password leaves encryption
+enabled. The project cannot recover a forgotten password or encrypted archive.
 
 ## Default SMS role
 
@@ -53,8 +64,8 @@ that role, incoming MMS delivery is not handled by Libre SMS Backup.
 ## Retention and deletion
 
 Archives remain wherever you chose to save them until you delete them or the
-configured retention policy removes older backup sets. The app does not
-silently upload archives. You can remove app data through
+configured retention policy removes older backup sets. If a backup reports
+omitted attachments, the app skips deletion for that run. You can remove app data through
 Android Settings; this removes local app preferences and the locally retained
 Keystore-wrapped password, but does not automatically delete files in a
 Storage Access Framework destination.

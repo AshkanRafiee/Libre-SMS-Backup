@@ -15,7 +15,7 @@
   <a href="https://cafebazaar.ir/app/com.ashkanrafiee.libresmsbackup">Cafe Bazaar</a>
 </p>
 
-Keep a copy of your SMS, available MMS, and call history in a folder you choose. See how many records have been processed during a manual backup or restore, or set a schedule for automatic backups.
+Keep a copy of your SMS, available MMS, and call history in a folder you choose. Manual backups continue when you switch apps or turn off the screen. Optional notifications let you follow progress, cancel a backup, and see the result.
 
 ## Private by design
 
@@ -30,7 +30,7 @@ Large backups save directly to your chosen folder, including on an SD card. Rest
 | Feature | What you can do |
 | --- | --- |
 | **Scheduled backups** | Choose a time for daily, weekly, or monthly backups. Keep messages, call logs, or both. |
-| **Automatic retention** | Keep the newest sets, keep everything, or keep the newest available backup for each day, week, and month within windows you choose. The app trims older sets after a successful backup. |
+| **Automatic retention** | Keep all backups, the newest sets, or one per day, week, and month for periods you choose. The app skips cleanup whenever a backup omits attachments. |
 | **Restore without starting over** | Restore just messages, just calls, or both. The app checks encrypted archives before writing any records and skips detected duplicates. |
 
 ## A look inside

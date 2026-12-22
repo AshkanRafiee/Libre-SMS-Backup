@@ -1,11 +1,11 @@
 Back up your SMS, available MMS, and call history without giving the app internet access. Libre SMS Backup is free and open source, with no account, ads, analytics, or tracking.
 
 • Choose what to back up: messages, call logs, or both.
-• Save large backups directly to your chosen folder or SD card. Follow progress and cancel while backing up or checking a file.
+• Save large backups directly to your chosen folder or SD card. Switch apps or turn off the screen during a manual backup. Optional notifications let you follow progress, cancel, and see the result.
 • Restore older backups too. New encrypted backups require version 1.2.0 or later to restore.
 • See what’s new in About, even offline.
 • Back up automatically: schedule daily, weekly, or monthly runs at a time you choose.
-• Control what stays: keep the newest backup sets, keep them all, or keep the newest available backup for each day, week, and month within windows you choose. The app trims older sets after a successful backup.
+• Keep all backups, the newest sets, or the latest backup for each day, week, and month within periods you choose. The app skips cleanup whenever a backup omits attachments.
 • Protect new backups with a password: AES-256-GCM encryption is optional and off by default. Keep the original password to restore an encrypted archive.
 • Restore the records you need: choose messages, calls, or both. The app checks encrypted archives before writing any records and skips detected duplicates.
 

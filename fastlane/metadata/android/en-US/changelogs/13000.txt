@@ -1,0 +1,4 @@
+• Manual backups now continue when you switch apps or turn off the screen. Optional notifications show progress and the final result and let you cancel.
+• If a backup stops unexpectedly or times out, the app prompts you to start again.
+• Backups that skipped attachments no longer trigger deletion of older copies.
+• Cancelling the prompt to re-enter a missing password now leaves encryption on.
