@@ -141,7 +141,8 @@ public class PreparedRestoreTest extends TestCase {
         };
         File archive = File.createTempFile("preview-test-", ".lsb", context.getCacheDir());
         try {
-            String call = "{\"number\":\"5550100\",\"date\":1700000000000,\"duration\":57,\"type\":1}";
+            String call = "{\"number\":\"5550100\",\"date\":\"1700000000000.0\",\"duration\":57,\"type\":1,"
+                    + "\"numbertype\":\"\",\"features\":\"unknown\",\"new\":\" 1.0 \"}";
             String rejectedCall = "{\"number\":\"5550101\",\"date\":1700000000000,\"duration\":57,\"type\":1}";
             String json = "{\"schema\":2,\"sms\":[{}],\"calls\":[" + call + "," + call + "," + rejectedCall + "]}";
             try (OutputStream raw = new FileOutputStream(archive);
@@ -162,6 +163,11 @@ public class PreparedRestoreTest extends TestCase {
                 assertEquals(1, result.duplicates);
                 assertEquals(1, result.failed);
                 assertEquals(1, callLog.rows.size());
+                ContentValues restored = callLog.rows.get(0);
+                assertFalse(restored.containsKey("numbertype"));
+                assertFalse(restored.containsKey("features"));
+                assertEquals(Long.valueOf(1), restored.get("new"));
+                assertEquals(Long.valueOf(1700000000000L), restored.get("date"));
             }
         } finally {
             archive.delete();

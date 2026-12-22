@@ -13,6 +13,7 @@ import android.util.JsonToken;
 import android.util.JsonWriter;
 
 import com.ashkanrafiee.libresmsbackup.data.RestoreEngine;
+import com.ashkanrafiee.libresmsbackup.data.RestoreEngine.RowKind;
 
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
@@ -109,9 +110,9 @@ public final class ArchiveFormat {
                 json.name("createdAtMs").value(System.currentTimeMillis());
                 json.name("androidApi").value(android.os.Build.VERSION.SDK_INT);
                 json.name("sms");
-                int smsCount = writeRows(json, sms, progress);
+                int smsCount = writeRows(json, sms, RowKind.SMS, progress);
                 json.name("calls");
-                int callCount = writeRows(json, calls, progress);
+                int callCount = writeRows(json, calls, RowKind.CALL, progress);
                 json.name("mms");
                 int mmsCount = writeMmsSection(context, json, payload, includeSms, mms, attachments, progress);
                 json.name("rcs");
@@ -152,12 +153,12 @@ public final class ArchiveFormat {
         }
     }
 
-    private static int writeRows(JsonWriter json, Cursor cursor, ExportProgress progress) throws IOException {
+    private static int writeRows(JsonWriter json, Cursor cursor, RowKind kind, ExportProgress progress) throws IOException {
         int count = 0;
         json.beginArray();
         if (cursor != null) while (cursor.moveToNext()) {
             checkInterrupted();
-            writeCursorRow(json, cursor, null);
+            writeCursorRow(json, cursor, null, kind);
             count++;
             if (progress != null) progress.recordWritten();
         }
@@ -251,7 +252,7 @@ public final class ArchiveFormat {
         }
     }
 
-    private static void writeCursorRow(JsonWriter json, Cursor cursor, MmsMetadata metadata)
+    private static void writeCursorRow(JsonWriter json, Cursor cursor, MmsMetadata metadata, RowKind kind)
             throws IOException {
         int fields = 0;
         Set<String> exported = new HashSet<>();
@@ -269,6 +270,10 @@ public final class ArchiveFormat {
             if (index < 0 || cursor.isNull(index)) {
                 json.nullValue();
                 valueBytes = 4;
+            } else if (kind.isInteger(column) && cursor.getType(index) != Cursor.FIELD_TYPE_INTEGER) {
+                Long value = providerInteger(cursor, index, kind, column);
+                json.value(value);
+                valueBytes = String.valueOf(value).length();
             } else {
                 switch (cursor.getType(index)) {
                     case Cursor.FIELD_TYPE_INTEGER:
@@ -304,6 +309,15 @@ public final class ArchiveFormat {
                 throw new MetadataLimitException("backup row is too large");
         }
         json.endObject();
+    }
+
+    private static Long providerInteger(Cursor cursor, int index, RowKind kind, String column) throws IOException {
+        switch (cursor.getType(index)) {
+            case Cursor.FIELD_TYPE_INTEGER: return cursor.getLong(index);
+            case Cursor.FIELD_TYPE_FLOAT: return kind.integer(column, Double.toString(cursor.getDouble(index)));
+            case Cursor.FIELD_TYPE_STRING: return kind.integer(column, cursor.getString(index));
+            default: throw new IOException("invalid provider integer");
+        }
     }
 
     // Counts compact Android JsonWriter output in UTF-8 without allocating an escaped copy.
@@ -371,10 +385,12 @@ public final class ArchiveFormat {
                 MmsMetadata metadata = new MmsMetadata(ref);
                 json.beginObject();
                 json.name("ref").value(ref);
-                json.name("row"); writeCursorRow(json, messages, metadata);
+                json.name("row"); writeCursorRow(json, messages, metadata, RowKind.MMS);
                 int dateIndex = messages.getColumnIndex("date");
-                if (dateIndex >= 0 && !messages.isNull(dateIndex)) {
-                    long dateMs = mmsSecondsToMillis(messages.getLong(dateIndex));
+                Long date = dateIndex < 0 || messages.isNull(dateIndex) ? null
+                        : providerInteger(messages, dateIndex, RowKind.MMS, "date");
+                if (date != null) {
+                    long dateMs = mmsSecondsToMillis(date);
                     metadata.add(",\"dateMs\":".length() + Long.toString(dateMs).length());
                     json.name("dateMs").value(dateMs);
                 }
@@ -465,7 +481,7 @@ public final class ArchiveFormat {
                 metadata.addChild(ref);
                 json.beginObject();
                 json.name("messageRef").value(ref);
-                json.name("row"); writeCursorRow(json, cursor, metadata);
+                json.name("row"); writeCursorRow(json, cursor, metadata, RowKind.PROVIDER);
                 int id = cursor.getColumnIndex("_id");
                 int type = cursor.getColumnIndex("ct");
                 String contentType = type < 0 ? null : cursor.getString(type);
@@ -507,7 +523,7 @@ public final class ArchiveFormat {
                 metadata.addChild(ref);
                 json.beginObject();
                 json.name("messageRef").value(ref);
-                json.name("row"); writeCursorRow(json, cursor, metadata);
+                json.name("row"); writeCursorRow(json, cursor, metadata, RowKind.PROVIDER);
                 json.endObject();
             }
         } catch (SecurityException | IllegalArgumentException e) {
@@ -620,7 +636,7 @@ public final class ArchiveFormat {
         if (chats != null) while (chats.moveToNext()) {
             checkInterrupted();
             json.beginObject();
-            json.name("row"); writeCursorRow(json, chats, null);
+            json.name("row"); writeCursorRow(json, chats, null, RowKind.PROVIDER);
             json.endObject();
             count++;
             if (progress != null) progress.recordWritten();
@@ -632,7 +648,7 @@ public final class ArchiveFormat {
                 if (files != null) while (files.moveToNext()) {
                     checkInterrupted();
                     json.beginObject();
-                    json.name("row"); writeCursorRow(json, files, null);
+                    json.name("row"); writeCursorRow(json, files, null, RowKind.PROVIDER);
                     int id = files.getColumnIndex("_id");
                     if (id < 0 || files.isNull(id) || !writeProviderData(context, json, payload,
                             Uri.parse("content://im/ft/" + files.getLong(id)), null, progress)) {
@@ -656,7 +672,7 @@ public final class ArchiveFormat {
     }
 
     private static long mmsSecondsToMillis(long value) {
-        return value > 9_999_999_999L ? value : value * 1000L;
+        return value > 9_999_999_999L ? value : Math.multiplyExact(value, 1000L);
     }
 
     private static boolean isPartial(Context context, Uri destination) {

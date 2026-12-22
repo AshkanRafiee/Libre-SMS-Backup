@@ -54,6 +54,30 @@ public class ArchiveWriteLimitsTest extends TestCase {
         if (provider != null && provider.attachment != null) provider.attachment.delete();
     }
 
+    public void testProviderNumericMetadataRoundTrips() throws Exception {
+        if (context == null) return;
+        provider.sms = row(new String[]{"date", "read", "date_sent"}, "10.0", "", 1.25);
+        provider.calls = row(new String[]{"date", "duration", "numbertype", "features"}, "3e1", 5.0, "", "unknown");
+        provider.mmsRows = row(new String[]{"_id", "date"}, 1L, "");
+        provider.parts = new MatrixCursor(new String[]{"_id"});
+        assertEquals(1, createWithProgress(true, true).callCount);
+    }
+
+    public void testInvalidIdentityValueCannotReplaceArchive() throws Exception {
+        if (context == null) return;
+        provider.partial = false;
+        byte[] original = {1, 2, 3};
+        Files.write(provider.archive.toPath(), original);
+        for (Object date : new Object[]{"oops", 1.25, new byte[]{1}}) {
+            provider.sms = row(new String[]{"date"}, date);
+            try {
+                create();
+                fail("invalid date exported");
+            } catch (IOException expected) { }
+            assertTrue(Arrays.equals(original, Files.readAllBytes(provider.archive.toPath())));
+        }
+    }
+
     public void testLimitsCountExportedColumnsOnly() throws Exception {
         if (context == null) return;
         provider.sms = wideRow(1024);

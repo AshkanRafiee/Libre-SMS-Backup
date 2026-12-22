@@ -207,7 +207,7 @@ public final class RestoreEngine {
         int count = 0;
         reader.beginArray();
         while (reader.hasNext()) {
-            Long date = inspectRecord(reader, sms);
+            Long date = inspectRecord(reader, sms ? RowKind.SMS : RowKind.CALL);
             if (date != null) {
                 if (sms) {
                     summary.smsMinDate = Math.min(summary.smsMinDate, date);
@@ -224,21 +224,21 @@ public final class RestoreEngine {
         return count;
     }
 
-    private static Long inspectRecord(JsonReader reader, boolean sms) throws IOException {
+    private static Long inspectRecord(JsonReader reader, RowKind kind) throws IOException {
         Long date = null;
         Set<String> columns = new HashSet<>();
         reader.beginObject();
         while (reader.hasNext()) {
             String name = normalizedColumnName(reader.nextName());
             JsonToken token = reader.peek();
-            if (name == null || isNonPortableColumn(name) || (sms && !isRestorableSmsColumn(name))) {
+            if (name == null || isNonPortableColumn(name) || (kind == RowKind.SMS && !isRestorableSmsColumn(name))) {
                 reader.skipValue();
                 continue;
             }
             if (!columns.add(name)) throw new IOException("duplicate backup column");
             if (token == JsonToken.NULL) reader.nextNull();
-            else if (isLongField(name, sms)) {
-                long value = readLong(reader);
+            else if (kind.isInteger(name)) {
+                Long value = kind.integer(name, reader.nextString());
                 if ("date".equals(name)) date = value;
             } else if (token == JsonToken.BEGIN_OBJECT) {
                 // Match the importer's provider-blob handling without keeping the rest of the row.
@@ -275,7 +275,7 @@ public final class RestoreEngine {
                                 || "parts".equals(field) || "addresses".equals(field)) && !fields.add(field)) {
                             throw new IOException("duplicate MMS message field");
                         }
-                        if ("row".equals(field)) inspectRecord(reader, false);
+                        if ("row".equals(field)) inspectRecord(reader, RowKind.MMS);
                         else if ("dateMs".equals(field)) readLong(reader);
                         else if ("threadRecipients".equals(field)) readThreadRecipients(reader);
                         else if ("parts".equals(field)) inspectWrappedRecords(reader, plaintext);
@@ -318,7 +318,7 @@ public final class RestoreEngine {
             boolean seenAttachment = false;
             while (reader.hasNext()) {
                 String field = reader.nextName();
-                if ("row".equals(field)) inspectRecord(reader, false);
+                if ("row".equals(field)) inspectRecord(reader, RowKind.PROVIDER);
                 else if (attachments != null && "attachmentOmitted".equals(field)) reader.nextBoolean();
                 else if (attachments != null && "dataBase64".equals(field)) {
                     if (seenAttachment) throw new IOException("duplicate attachment");
@@ -346,7 +346,7 @@ public final class RestoreEngine {
         int scope = sms ? SMS_INDEX : CALL_INDEX;
         reader.beginArray();
         while (reader.hasNext()) {
-            ContentValues values = readRecord(reader, sms);
+            ContentValues values = readRecord(reader, sms ? RowKind.SMS : RowKind.CALL);
             if (values.size() == 0) {
                 result.failed++;
                 reportProgress(listener, result, total);
@@ -387,17 +387,18 @@ public final class RestoreEngine {
         reader.endArray();
     }
 
-    private static ContentValues readRecord(JsonReader reader, boolean sms) throws IOException {
+    private static ContentValues readRecord(JsonReader reader, RowKind kind) throws IOException {
         ContentValues values = new ContentValues();
         reader.beginObject();
         while (reader.hasNext()) {
             String name = normalizedColumnName(reader.nextName());
             if (reader.peek() == JsonToken.NULL) { reader.nextNull(); continue; }
             // Provider IDs and thread IDs are local to a device and must never be restored.
-            if (name == null || isNonPortableColumn(name) || (sms && !isRestorableSmsColumn(name))) {
+            if (name == null || isNonPortableColumn(name) || (kind == RowKind.SMS && !isRestorableSmsColumn(name))) {
                 reader.skipValue();
-            } else if (isLongField(name, sms)) {
-                values.put(name, readLong(reader));
+            } else if (kind.isInteger(name)) {
+                Long value = kind.integer(name, reader.nextString());
+                if (value != null) values.put(name, value);
             } else if (reader.peek() == JsonToken.BEGIN_OBJECT) {
                 readEncodedValue(reader, values, name);
             } else if (reader.peek() == JsonToken.NUMBER) {
@@ -452,17 +453,36 @@ public final class RestoreEngine {
                 || "status".equals(name) || "error_code".equals(name);
     }
 
-    private static boolean isLongField(String name, boolean sms) {
-        if (sms) return "date".equals(name) || "date_sent".equals(name) || "read".equals(name)
-                || "status".equals(name) || "type".equals(name) || "reply_path_present".equals(name)
-                || "locked".equals(name) || "error_code".equals(name) || "seen".equals(name)
-                || "sub_id".equals(name) || "phone_id".equals(name) || "index_on_icc".equals(name)
-                || "priority".equals(name) || "safe_message".equals(name) || "secure_message".equals(name);
-        return "date".equals(name) || "duration".equals(name) || "type".equals(name)
-                || "new".equals(name) || "numbertype".equals(name) || "is_read".equals(name)
-                || "presentation".equals(name) || "features".equals(name) || "data_usage".equals(name)
-                || "transcription_state".equals(name) || "block_reason".equals(name)
-                || "missed_reason".equals(name);
+    public enum RowKind {
+        SMS, CALL, MMS, PROVIDER;
+
+        private boolean identityField(String name) {
+            return ((this == SMS || this == CALL) && ("date".equals(name) || "type".equals(name)))
+                    || (this == CALL && "duration".equals(name));
+        }
+
+        public boolean isInteger(String name) {
+            if (identityField(name)) return true;
+            if (this == MMS) return "date".equals(name);
+            if (this == SMS) return "date_sent".equals(name) || "read".equals(name)
+                    || "status".equals(name) || "reply_path_present".equals(name)
+                    || "locked".equals(name) || "error_code".equals(name) || "seen".equals(name);
+            // MMS and RCS providers can use call column names for unrelated text fields.
+            return this == CALL && ("new".equals(name) || "numbertype".equals(name) || "is_read".equals(name)
+                    || "presentation".equals(name) || "features".equals(name) || "data_usage".equals(name)
+                    || "transcription_state".equals(name) || "block_reason".equals(name)
+                    || "missed_reason".equals(name));
+        }
+
+        public Long integer(String name, String raw) throws IOException {
+            try {
+                return exactLong(raw.trim());
+            } catch (IOException invalid) {
+                // Legacy providers use empty strings or labels for optional numeric metadata.
+                if (identityField(name)) throw invalid;
+                return null;
+            }
+        }
     }
 
     private static ContentValues minimalValues(ContentValues source, boolean sms) {
@@ -541,7 +561,7 @@ public final class RestoreEngine {
         reader.beginObject();
         while (reader.hasNext()) {
             String name = reader.nextName();
-            if ("row".equals(name)) message.putAll(readRecord(reader, false));
+            if ("row".equals(name)) message.putAll(readRecord(reader, RowKind.MMS));
             else if ("dateMs".equals(name)) dateMs = readLong(reader);
             else if ("threadRecipients".equals(name)) threadRecipients = readThreadRecipients(reader);
             else if ("parts".equals(name)) readMmsParts(reader, parts);
@@ -716,7 +736,7 @@ public final class RestoreEngine {
             reader.beginObject();
             while (reader.hasNext()) {
                 String name = reader.nextName();
-                if ("row".equals(name)) values.putAll(readRecord(reader, false));
+            if ("row".equals(name)) values.putAll(readRecord(reader, RowKind.PROVIDER));
                 else if ("dataBase64".equals(name)) data = reader.nextString();
                 else if ("attachmentOmitted".equals(name)) omitted |= reader.nextBoolean();
                 else reader.skipValue();
@@ -777,7 +797,7 @@ public final class RestoreEngine {
             while (reader.hasNext()) {
                 String name = reader.nextName();
                 if ("row".equals(name)) {
-                    ContentValues address = readRecord(reader, false);
+            ContentValues address = readRecord(reader, RowKind.PROVIDER);
                     if (address.size() > 0) addresses.add(address);
                 }
                 else reader.skipValue();
@@ -802,7 +822,7 @@ public final class RestoreEngine {
                     reader.beginObject();
                     while (reader.hasNext()) {
                         String child = reader.nextName();
-                        if ("row".equals(child)) row.putAll(readRecord(reader, false));
+                        if ("row".equals(child)) row.putAll(readRecord(reader, RowKind.PROVIDER));
                         else reader.skipValue();
                     }
                     reader.endObject();
