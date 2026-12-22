@@ -15,12 +15,15 @@ import android.os.IBinder;
 import android.os.Looper;
 import android.os.PowerManager;
 import android.os.SystemClock;
+import android.provider.Settings;
+import android.provider.Telephony;
 
 import com.ashkanrafiee.libresmsbackup.archive.ArchiveFormat;
 
 import java.util.Arrays;
 import java.util.UUID;
 import java.util.concurrent.CancellationException;
+import java.util.concurrent.CopyOnWriteArraySet;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -51,7 +54,7 @@ public final class ManualBackupService extends Service {
     }
 
     static volatile State state;
-    static volatile Runnable listener;
+    static final CopyOnWriteArraySet<Runnable> listeners = new CopyOnWriteArraySet<>();
     private Run run;
     private PowerManager.WakeLock wakeLock;
     private final Runnable timeout = () -> stopRun(R.string.manual_backup_timeout);
@@ -86,6 +89,10 @@ public final class ManualBackupService extends Service {
         Run next = new Run(context);
         Intent intent = new Intent(context, ManualBackupService.class).setAction(next.id);
         if (context.startForegroundService(intent) == null) throw new IllegalStateException();
+        if (next.restricted && needsSwitchBack(context)) {
+            context.getSharedPreferences(MainActivity.RESTORE_SMS_ROLE_PREFS, MODE_PRIVATE).edit()
+                    .putString("switch_back_reason", "restricted").apply();
+        }
         ScheduleManager.prefs(context).edit().putLong("manual_last_attempt", System.currentTimeMillis())
                 .putBoolean(IN_PROGRESS, true).remove("manual_last_error").apply();
         update(new State(next, true, false, context.getString(R.string.status_backing_up), 0, 0, 0));
@@ -109,8 +116,7 @@ public final class ManualBackupService extends Service {
     private static void update(State value) {
         state = value;
         MAIN.post(() -> {
-            Runnable callback = listener;
-            if (state == value && callback != null) callback.run();
+            if (state == value) for (Runnable callback : listeners) callback.run();
         });
     }
 
@@ -179,18 +185,20 @@ public final class ManualBackupService extends Service {
             progress.post(getString(R.string.backup_progress_saving), false);
             State saved = new State(null, false, true, BackupSummaryFormatter.format(this, summary),
                     summary.omittedAttachments, 0, 0);
-            ScheduleManager.publishBackupFile(this, partial, () -> current.stopped != 0);
-            partial = null;
-            result = saved;
-            MAIN.post(() -> {
-                if (run != current) return;
+            Uri published = ScheduleManager.publishBackupFile(this, partial, () -> current.stopped != 0);
+            partial = published;
+            // A provider can return from rename after Android has stopped the service.
+            synchronized (current) {
+                progress.checkCancelled();
+                partial = null;
                 current.saved = saved;
                 ScheduleManager.prefs(this).edit().putLong("manual_last_success", System.currentTimeMillis())
                         .putInt("manual_last_omitted_attachments", summary.omittedAttachments)
                         .remove(IN_PROGRESS).remove("manual_last_error").apply();
-            });
+            }
+            result = saved;
             if (summary.omittedAttachments == 0) {
-                try { ScheduleManager.prune(this, current.folder, () -> current.stopped != 0); }
+                try { ScheduleManager.prune(this, current.folder, published, () -> current.stopped != 0); }
                 catch (Exception ignored) { }
             }
         } catch (Exception error) {
@@ -218,8 +226,10 @@ public final class ManualBackupService extends Service {
 
     private void stopRun(int reason) {
         if (run == null) return;
-        run.stopped = reason;
-        run.cancellable.set(false);
+        synchronized (run) {
+            run.stopped = reason;
+            run.cancellable.set(false);
+        }
         finish(run, run.saved == null ? failure(getString(reason)) : run.saved);
     }
 
@@ -227,6 +237,10 @@ public final class ManualBackupService extends Service {
         if (run != current) return;
         MAIN.removeCallbacks(timeout);
         if (wakeLock != null && wakeLock.isHeld()) wakeLock.release();
+        if (current.restricted && needsSwitchBack(this) && result.success && result.omitted == 0) {
+            getSharedPreferences(MainActivity.RESTORE_SMS_ROLE_PREFS, MODE_PRIVATE).edit()
+                    .putString("switch_back_reason", "backup").apply();
+        }
         if (!result.success) {
             if (current.stopped != 0) result = failure(getString(current.stopped));
             ScheduleManager.prefs(this).edit().remove(IN_PROGRESS).putString("manual_last_error", result.message).apply();
@@ -282,11 +296,18 @@ public final class ManualBackupService extends Service {
         }
     }
 
+    private static boolean needsSwitchBack(Context context) {
+        if (!RestoreSession.hasPendingSmsSwitchBack(context.getSharedPreferences(
+                MainActivity.RESTORE_SMS_ROLE_PREFS, MODE_PRIVATE))) return false;
+        try { return context.getPackageName().equals(Telephony.Sms.getDefaultSmsPackage(context)); }
+        catch (RuntimeException unavailable) { return false; }
+    }
+
     private void notifyUser(int id, State value) {
         try {
             NotificationManager manager = getSystemService(NotificationManager.class);
             if (manager.areNotificationsEnabled()) manager.notify(id, notification(value));
-        } catch (SecurityException ignored) { } // Permission may change during export.
+        } catch (RuntimeException ignored) { } // Notification failure must not invalidate an archive.
     }
 
     private Notification notification(State value) {
@@ -297,6 +318,14 @@ public final class ManualBackupService extends Service {
                 .setContentIntent(PendingIntent.getActivity(this, PROGRESS, open, PendingIntent.FLAG_IMMUTABLE))
                 .setContentText(value.message).setStyle(new Notification.BigTextStyle().bigText(value.message));
         if (!value.running) {
+            if (needsSwitchBack(this)) {
+                String reminder = getString(R.string.restricted_switch_back_title);
+                builder.setContentText(reminder).setStyle(new Notification.BigTextStyle()
+                        .bigText(reminder + "\n" + value.message));
+                Intent settings = new Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS);
+                builder.addAction(new Notification.Action.Builder(null, getString(R.string.restricted_switch_back_action),
+                        PendingIntent.getActivity(this, RESULT, settings, PendingIntent.FLAG_IMMUTABLE)).build());
+            }
             int title = R.string.manual_backup_failed;
             if (value.success) title = value.omitted == 0 ? R.string.notice_backup_complete_title
                     : R.string.backup_saved_with_omissions;

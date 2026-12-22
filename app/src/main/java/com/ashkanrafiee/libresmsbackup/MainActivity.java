@@ -858,7 +858,7 @@ public class MainActivity extends Activity {
                     restrictedPreviousSmsPackage = defaultSmsPackage();
                     switchBackDialogShown = false;
                     getSharedPreferences(RESTORE_SMS_ROLE_PREFS, MODE_PRIVATE).edit()
-                            .putBoolean("switch_back_pending", true).putString("switch_back_reason", "backup")
+                            .putBoolean("switch_back_pending", true).putString("switch_back_reason", "restricted")
                             .putString("previous_package", restrictedPreviousSmsPackage).apply();
                     if (!requestDefaultSmsRole()) {
                         pendingBackupAfterSmsRole = false;
@@ -929,7 +929,7 @@ public class MainActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         resumed = true;
-        ManualBackupService.listener = backupListener;
+        ManualBackupService.listeners.add(backupListener);
         RestoreSession.addSmsRoleReleaseListener(onRestoreSmsRoleReleased);
         ScheduleManager.reconcile(this);
         refreshStatus(); refreshFolder(); refreshSchedule(); refreshRetention(); refreshScope(); refreshBatteryBanner();
@@ -948,7 +948,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onPause() {
         resumed = false;
-        if (ManualBackupService.listener == backupListener) ManualBackupService.listener = null;
+        ManualBackupService.listeners.remove(backupListener);
         RestoreSession.removeSmsRoleReleaseListener(onRestoreSmsRoleReleased);
         restoreRoleChecks.removeCallbacks(verifyRestoreSmsRole);
         super.onPause();

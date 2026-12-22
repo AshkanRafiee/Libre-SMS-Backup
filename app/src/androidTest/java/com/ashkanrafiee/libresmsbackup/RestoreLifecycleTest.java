@@ -188,6 +188,28 @@ public class RestoreLifecycleTest extends TestCase {
         }
     }
 
+    public void testRealForegroundServiceHonorsCancelBeforeWorkerStarts() throws Exception {
+        launch();
+        try {
+            onMain(() -> {
+                ManualBackupService.start(activity);
+                ManualBackupService.cancel();
+                activity.finish();
+                return null;
+            });
+            long deadline = SystemClock.elapsedRealtime() + 10_000;
+            while (ManualBackupService.isRunning() && SystemClock.elapsedRealtime() < deadline) {
+                SystemClock.sleep(25);
+            }
+            assertFalse(ManualBackupService.isRunning());
+            assertFalse(ManualBackupService.state.success);
+            assertEquals(activity.getString(R.string.backup_cancelled), ManualBackupService.state.message);
+            assertFalse(ScheduleManager.prefs(context).contains("manual_in_progress"));
+        } finally {
+            onMain(() -> { activity.finish(); return null; });
+        }
+    }
+
     // Hold service delivery so recreation happens before any worker can finish.
     private static final class PendingStart extends ContextWrapper {
         int starts;
