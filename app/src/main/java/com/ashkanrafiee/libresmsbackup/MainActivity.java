@@ -40,8 +40,6 @@ import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import java.util.concurrent.CancellationException;
-import java.util.concurrent.atomic.AtomicBoolean;
 import com.ashkanrafiee.libresmsbackup.archive.ArchiveFormat;
 import com.ashkanrafiee.libresmsbackup.data.RestoreEngine;
 import com.ashkanrafiee.libresmsbackup.retention.RetentionPolicy;
@@ -71,7 +69,6 @@ public class MainActivity extends Activity {
     private static final String RESTRICTED_ROLE_PREFS = "restricted_sms_role";
     private static final ExecutorService RESTORE_PREVIEW_EXECUTOR = Executors.newSingleThreadExecutor();
     private static final ExecutorService RESTORE_WRITE_EXECUTOR = Executors.newSingleThreadExecutor();
-    private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private final Handler restoreRoleChecks = new Handler(Looper.getMainLooper());
     private final Runnable verifyRestoreSmsRole = this::checkSmsRoleAndContinue;
     private final Runnable onRestoreSmsRoleReleased = this::maybeOpenPendingSmsSwitchBack;
@@ -89,7 +86,6 @@ public class MainActivity extends Activity {
     private CheckBox includeSms;
     private CheckBox includeCalls;
     private boolean changingEncryption;
-    private Uri selectedUri;
     private boolean pendingBackupFolder;
     private boolean pendingScheduleFolder;
     private RestoreSession restoreSession;
@@ -107,7 +103,7 @@ public class MainActivity extends Activity {
     private TextView operationMessage;
     private ProgressBar operationProgress;
     private boolean operationBusy;
-    private AtomicBoolean backupCancellable;
+    private final Runnable backupListener = this::renderManualBackup;
 
     private int dp(float value) {
         return (int) (value * getResources().getDisplayMetrics().density + .5f);
@@ -121,9 +117,9 @@ public class MainActivity extends Activity {
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        ManualBackupService.recover(this);
         restoreSession = (RestoreSession) getLastNonConfigurationInstance();
         if (state != null) {
-            selectedUri = state.getParcelable("selected_uri");
             pendingBackupFolder = state.getBoolean("pending_backup_folder", false);
             pendingScheduleFolder = state.getBoolean("pending_schedule_folder", false);
             restoreInterrupted = restoreSession == null && state.getBoolean("restore_in_progress");
@@ -156,7 +152,7 @@ public class MainActivity extends Activity {
     }
 
     private void handleNotificationAction(Intent intent) {
-        if (operationBusy || restoreSession != null) return;
+        if (operationBusy || restoreSession != null || ManualBackupService.isRunning()) return;
         if (intent == null) return;
         String action = intent.getStringExtra(ScheduledBackupReceiver.EXTRA_NOTIFICATION_ACTION);
         intent.removeExtra(ScheduledBackupReceiver.EXTRA_NOTIFICATION_ACTION);
@@ -171,14 +167,13 @@ public class MainActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
-        restoreRoleChecks.removeCallbacks(verifyRestoreSmsRole);
+        restoreRoleChecks.removeCallbacksAndMessages(null);
         if (restoreSession != null) {
             restoreSession.onChange = null;
             if (!isChangingConfigurations()) restoreSession.abandon();
         }
         dismissRestoreDialog();
         if (operationDialog != null) operationDialog.dismiss();
-        executor.shutdownNow();
         super.onDestroy();
     }
 
@@ -188,7 +183,6 @@ public class MainActivity extends Activity {
 
     @Override protected void onSaveInstanceState(Bundle state) {
         super.onSaveInstanceState(state);
-        if (selectedUri != null) state.putParcelable("selected_uri", selectedUri);
         state.putBoolean("pending_backup_folder", pendingBackupFolder);
         state.putBoolean("pending_schedule_folder", pendingScheduleFolder);
         state.putBoolean("restore_in_progress", restoreSession != null || restoreInterrupted);
@@ -272,7 +266,7 @@ public class MainActivity extends Activity {
         body.addView(batteryBanner, margins(0, 0, 0, 8));
 
         body.addView(text(getString(R.string.section_settings), 11, color(R.color.subtitle)), margins(2, 0, 0, 6));
-        folderValue = text(ScheduleManager.folderLabel(this), 13, color(R.color.link));
+        folderValue = text("", 13, color(R.color.link));
         body.addView(setting(getString(R.string.folder_title), getString(R.string.folder_subtitle), folderValue,
                 v -> chooseBackupFolder(false, false)), viewportCard(8));
         scheduleValue = text(ScheduleManager.label(this), 13, color(R.color.link));
@@ -452,7 +446,7 @@ public class MainActivity extends Activity {
             Toast.makeText(this, getString(R.string.backup_choose_content), Toast.LENGTH_LONG).show();
             return;
         }
-        if (!ensureRestrictedMessagesSmsRole()) return;
+        if (ManualBackupService.isRunning()) return;
         if (ScheduleManager.folder(this) == null) {
             pendingBackupFolder = true;
             chooseBackupFolder(true, false);
@@ -465,7 +459,7 @@ public class MainActivity extends Activity {
     }
 
     private void startManualBackupFlow() {
-        if (!ensureRestrictedMessagesSmsRole()) return;
+        if (ManualBackupService.isRunning()) return;
         if (ScheduleManager.folder(this) == null) {
             pendingBackupFolder = true;
             chooseBackupFolder(true, false);
@@ -481,18 +475,18 @@ public class MainActivity extends Activity {
             return;
         }
         if (BackupOptions.encrypted(this) && !EncryptionPassword.isUsable(this)) {
-            askManualEncryptionPassword(this::createManualBackup, true);
+            askManualEncryptionPassword(this::createManualBackup, false);
         } else createManualBackup();
     }
 
     private void createManualBackup() {
         if (!ensureRestrictedMessagesSmsRole()) return;
         try {
-            selectedUri = ScheduleManager.newBackupFile(this);
-            runBackup(null);
+            ManualBackupService.start(this);
+            renderManualBackup();
         } catch (Exception error) {
             offerRestrictedSmsRoleSwitchBack();
-            Toast.makeText(this, getString(R.string.error_no_destination), Toast.LENGTH_LONG).show();
+            Toast.makeText(this, R.string.manual_backup_failed, Toast.LENGTH_LONG).show();
         }
     }
 
@@ -531,7 +525,8 @@ public class MainActivity extends Activity {
 
     private void chooseSource() {
         Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT); intent.setType("application/octet-stream");
-        intent.addCategory(Intent.CATEGORY_OPENABLE); startActivityForResult(intent, REQUEST_OPEN);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        openPicker(intent, REQUEST_OPEN);
     }
 
     private void chooseBackupFolder(boolean afterBackup, boolean afterSchedule) {
@@ -540,7 +535,16 @@ public class MainActivity extends Activity {
         Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
         intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
                 | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION | Intent.FLAG_GRANT_PREFIX_URI_PERMISSION);
-        startActivityForResult(intent, REQUEST_BACKUP_FOLDER);
+        openPicker(intent, REQUEST_BACKUP_FOLDER);
+    }
+
+    private void openPicker(Intent intent, int request) {
+        try {
+            startActivityForResult(intent, request);
+        } catch (android.content.ActivityNotFoundException | SecurityException unavailable) {
+            pendingBackupFolder = pendingScheduleFolder = false;
+            Toast.makeText(this, R.string.error_generic, Toast.LENGTH_LONG).show();
+        }
     }
 
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
@@ -573,14 +577,14 @@ public class MainActivity extends Activity {
             return;
         }
         if (requestCode == REQUEST_OPEN) {
-            if (operationBusy || restoreSession != null || RestoreSession.isSmsRestoreActive()) return;
+            if (operationBusy || ManualBackupService.isRunning() || restoreSession != null || RestoreSession.isSmsRestoreActive()) return;
             restoreSession = new RestoreSession(data.getData());
             restoreSession.onChange = this::renderRestore;
             updateOperationControls();
             restoreSession.probe(getApplicationContext(), RESTORE_PREVIEW_EXECUTOR);
         }
         else if (requestCode == REQUEST_BACKUP_FOLDER) {
-            selectedUri = data.getData();
+            Uri selectedUri = data.getData();
             try {
                 getContentResolver().takePersistableUriPermission(selectedUri,
                         Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
@@ -688,7 +692,18 @@ public class MainActivity extends Activity {
     }
 
     private void refreshSchedule() { if (scheduleValue != null) scheduleValue.setText(ScheduleManager.label(this)); }
-    private void refreshFolder() { if (folderValue != null) folderValue.setText(ScheduleManager.folderLabel(this)); }
+    private void refreshFolder() {
+        Uri folder = ScheduleManager.folder(this);
+        if (folder == null) {
+            folderValue.setText(R.string.folder_not_selected);
+            return;
+        }
+        Context context = getApplicationContext();
+        java.util.concurrent.CompletableFuture.supplyAsync(() -> ScheduleManager.folderLabel(context))
+                .thenAccept(label -> runOnUiThread(() -> {
+                    if (!isDestroyed() && folder.equals(ScheduleManager.folder(this))) folderValue.setText(label);
+                }));
+    }
     private void refreshRetention() { if (retentionValue != null) retentionValue.setText(retentionLabel(this)); }
     private void refreshScope() { if (scopeValue != null) scopeValue.setText(scopeLabel()); }
 
@@ -770,9 +785,6 @@ public class MainActivity extends Activity {
                                 .setMessage(getString(R.string.restricted_schedule_restored_message))
                                 .setPositiveButton(getString(R.string.action_continue), null).show();
                     }
-                    if (selected[2] && !isDefaultSmsApp()) {
-                        new Handler(Looper.getMainLooper()).post(() -> promptForRestrictedMessagesSmsRole(false));
-                    }
                 }).show();
     }
 
@@ -830,20 +842,24 @@ public class MainActivity extends Activity {
 
     private boolean ensureRestrictedMessagesSmsRole() {
         if (!BackupOptions.includeRestrictedMessages(this) || isDefaultSmsApp()) return true;
-        promptForRestrictedMessagesSmsRole(true);
+        promptForRestrictedMessagesSmsRole();
         return false;
     }
 
-    private void promptForRestrictedMessagesSmsRole(boolean resumeBackup) {
+    private void promptForRestrictedMessagesSmsRole() {
         if (isDefaultSmsApp()) return;
         new AlertDialog.Builder(this)
                 .setTitle(getString(R.string.restricted_default_sms_title))
                 .setMessage(getString(R.string.restricted_default_sms_message))
                 .setNegativeButton(getString(R.string.action_cancel), null)
                 .setPositiveButton(getString(R.string.restricted_default_sms_action), (dialog, which) -> {
-                    pendingBackupAfterSmsRole = resumeBackup;
+                    pendingBackupAfterSmsRole = true;
                     restrictedSmsRoleRequestPending = true;
                     restrictedPreviousSmsPackage = defaultSmsPackage();
+                    switchBackDialogShown = false;
+                    getSharedPreferences(RESTORE_SMS_ROLE_PREFS, MODE_PRIVATE).edit()
+                            .putBoolean("switch_back_pending", true).putString("switch_back_reason", "backup")
+                            .putString("previous_package", restrictedPreviousSmsPackage).apply();
                     if (!requestDefaultSmsRole()) {
                         pendingBackupAfterSmsRole = false;
                         restrictedSmsRoleRequestPending = false;
@@ -913,10 +929,13 @@ public class MainActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         resumed = true;
+        ManualBackupService.listener = backupListener;
         RestoreSession.addSmsRoleReleaseListener(onRestoreSmsRoleReleased);
         ScheduleManager.reconcile(this);
         refreshStatus(); refreshFolder(); refreshSchedule(); refreshRetention(); refreshScope(); refreshBatteryBanner();
         renderRestore();
+        renderManualBackup();
+        if (restrictedSmsRoleRequestPending) checkRestrictedSmsRoleAndContinue(0);
         checkSmsRoleAndContinue();
         maybeOpenPendingSmsSwitchBack();
         if (restoreInterrupted) {
@@ -929,6 +948,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onPause() {
         resumed = false;
+        if (ManualBackupService.listener == backupListener) ManualBackupService.listener = null;
         RestoreSession.removeSmsRoleReleaseListener(onRestoreSmsRoleReleased);
         restoreRoleChecks.removeCallbacks(verifyRestoreSmsRole);
         super.onPause();
@@ -1350,19 +1370,17 @@ public class MainActivity extends Activity {
             if (!operationDialog.isShowing()) operationDialog.show();
             Button cancel = operationDialog.getButton(AlertDialog.BUTTON_NEGATIVE);
             boolean checking = restoreSession != null && restoreSession.step == RestoreSession.Step.INSPECTING;
-            cancel.setVisibility(backupCancellable != null || checking ? View.VISIBLE : View.GONE);
+            cancel.setVisibility(restoreSession == null || checking ? View.VISIBLE : View.GONE);
             cancel.setEnabled(true);
             cancel.setOnClickListener(v -> {
-                if (backupCancellable != null && backupCancellable.compareAndSet(true, false)) {
-                    cancel.setEnabled(false);
-                    operationMessage.setText(R.string.backup_cancelling);
-                } else if (restoreSession != null && restoreSession.step == RestoreSession.Step.INSPECTING) {
+                if (restoreSession == null) {
+                    ManualBackupService.cancel();
+                } else if (restoreSession.step == RestoreSession.Step.INSPECTING) {
                     cancelRestore(restoreSession);
                     setBusy(false, getString(R.string.status_ready));
                 }
             });
         } else if (operationDialog != null && operationDialog.isShowing()) {
-            backupCancellable = null;
             operationDialog.dismiss();
         }
         updateOperationControls();
@@ -1383,123 +1401,21 @@ public class MainActivity extends Activity {
         if (encryptionSwitch != null) encryptionSwitch.setEnabled(enabled);
     }
 
-    private void runBackup(char[] password) {
-        final Uri initialDestination = selectedUri;
-        if (initialDestination == null) {
-            Toast.makeText(this, getString(R.string.error_no_destination), Toast.LENGTH_LONG).show();
-            return;
-        }
-        final Uri[] destination = {initialDestination};
-        AtomicBoolean cancellable = new AtomicBoolean(true);
-        backupCancellable = cancellable;
-        boolean encrypted = BackupOptions.encrypted(this);
-        setBusy(true, getString(R.string.status_backing_up));
-        executor.execute(() -> {
-            char[] secret = password;
-            long attempt = System.currentTimeMillis();
-            ScheduleManager.prefs(this).edit().putLong("manual_last_attempt", attempt).apply();
-            try {
-                if (encrypted) secret = EncryptionPassword.load(this);
-                if (encrypted && secret == null) throw new IllegalStateException(getString(R.string.encryption_password_missing));
-                ArchiveFormat.BackupSummary summary = ArchiveFormat.create(this, destination[0], secret,
-                        encrypted, BackupOptions.includeSms(this), BackupOptions.includeCalls(this),
-                        BackupOptions.includeRestrictedMessages(this), new BackupProgress(cancellable));
-                if (!cancellable.compareAndSet(true, false)) throw new CancellationException();
-                runOnUiThread(() -> {
-                    if (!isDestroyed()) operationDialog.getButton(AlertDialog.BUTTON_NEGATIVE).setEnabled(false);
-                });
-                destination[0] = ScheduleManager.publishBackupFile(this, destination[0]);
-                ScheduleManager.prefs(this).edit()
-                        .putLong("manual_last_success", System.currentTimeMillis())
-                        .putInt("manual_last_omitted_attachments", summary.omittedAttachments)
-                        .remove("manual_last_error").apply();
-                try { ScheduleManager.prune(this); } catch (Exception ignored) { }
-                runOnUiThread(() -> {
-                    if (isDestroyed() || isFinishing()) return;
-                    String completed = BackupSummaryFormatter.format(this, summary);
-                    setBusy(false, completed);
-                    if (summary.omittedAttachments > 0) {
-                        setStatus(getString(R.string.backup_saved_with_omissions), completed);
-                    }
-                    Toast.makeText(this, getString(summary.omittedAttachments == 0
-                            ? R.string.notice_backup_complete_title : R.string.backup_saved_with_omissions),
-                            Toast.LENGTH_SHORT).show();
-                    if (BackupOptions.includeRestrictedMessages(this)
-                            && !RestoreSession.isSmsRestoreActive() && restrictedSmsRoleChangedByUs && isDefaultSmsApp()) {
-                        SharedPreferences rolePrefs = getSharedPreferences(RESTORE_SMS_ROLE_PREFS, MODE_PRIVATE);
-                        SharedPreferences.Editor editor = rolePrefs.edit()
-                                .putBoolean("switch_back_pending", true)
-                                .putString("switch_back_reason", "backup");
-                        String previous = restrictedPreviousSmsPackage;
-                        if (previous != null) editor.putString("previous_package", previous);
-                        editor.apply();
-                        showSwitchBackDialog();
-                    }
-                });
-            } catch (Exception error) {
-                ScheduledBackupReceiver.deleteDestination(this, destination[0]);
-                final String failure;
-                String detail = BackupFailure.message(this, error);
-                if (error instanceof CancellationException) {
-                    failure = getString(R.string.backup_cancelled);
-                } else if (detail != null) {
-                    failure = detail;
-                } else {
-                    failure = error instanceof SmsAccess.RestrictedException
-                            ? getString(R.string.error_sms_restricted) : getString(R.string.error_generic);
-                }
-                ScheduleManager.prefs(this).edit().putString("manual_last_error", failure).apply();
-                runOnUiThread(() -> {
-                    if (isDestroyed() || isFinishing()) return;
-                    setBusy(false, failure);
-                    setStatus(getString(R.string.status_backup_failed, formatStatusTime(attempt)),
-                            getString(R.string.status_detail_error, getString(R.string.status_manual_backup), failure));
-                    Toast.makeText(this, failure, Toast.LENGTH_LONG).show();
-                    offerRestrictedSmsRoleSwitchBack(); });
-            } finally {
-                if (secret != null) java.util.Arrays.fill(secret, '\0');
-            }
-        });
-    }
-
-    private final class BackupProgress implements ArchiveFormat.BackupProgressListener {
-        private final AtomicBoolean cancellable;
-        private long lastUpdate;
-        private long bytes;
-        private int exported;
-        private int total;
-
-        BackupProgress(AtomicBoolean cancellable) { this.cancellable = cancellable; }
-
-        @Override public void checkCancelled() {
-            if (!cancellable.get()) throw new CancellationException();
-        }
-
-        @Override public void onBytesWritten(long value) {
-            bytes = value;
-            update(false);
-        }
-
-        @Override public void onProgress(int count, int records) {
-            exported = count;
-            total = records;
-            update(count <= 1 || count == records);
-        }
-
-        private void update(boolean force) {
-            checkCancelled();
-            long now = SystemClock.uptimeMillis();
-            if (!force && now - lastUpdate < 100) return;
-            lastUpdate = now;
-            int done = exported, records = total;
-            long mib = bytes >> 20;
-            runOnUiThread(() -> {
-                if (isDestroyed() || backupCancellable != cancellable || !cancellable.get()) return;
-                String message = getString(R.string.backup_progress, done, records);
-                if (mib > 0) message += "\n" + getString(R.string.backup_progress_bytes, mib);
-                if (done == records) message += "\n" + getString(R.string.backup_progress_saving);
-                showRecordProgress(message, done, records);
-            });
+    private void renderManualBackup() {
+        ManualBackupService.State state = ManualBackupService.state;
+        if (!resumed || isFinishing() || restoreSession != null || state == null) return;
+        if (state.running) {
+            if (!operationBusy) setBusy(true, getString(R.string.status_backing_up));
+            operationMessage.setText(state.message);
+            if (state.total > 0) showRecordProgress(state.message, state.completed, state.total);
+            operationDialog.getButton(AlertDialog.BUTTON_NEGATIVE).setEnabled(state.cancellable);
+        } else if (operationBusy) {
+            setBusy(false, state.message);
+            if (!state.success) refreshStatus();
+            else if (state.omitted > 0) setStatus(getString(R.string.backup_saved_with_omissions), state.message);
+            int notice = state.omitted == 0 ? R.string.notice_backup_complete_title : R.string.backup_saved_with_omissions;
+            Toast.makeText(this, state.success ? getString(notice) : state.message, Toast.LENGTH_LONG).show();
+            maybeOpenPendingSmsSwitchBack();
         }
     }
 
@@ -1740,13 +1656,13 @@ public class MainActivity extends Activity {
                     + MAX_SMS_ROLE_CHECKS * SMS_ROLE_CHECK_DELAY_MS;
             session.step = RestoreSession.Step.ROLE_CHECK;
             checkSmsRoleAndContinue();
-        } else if (restrictedSmsRoleRequestPending) {
+        } else if (restrictedSmsRoleRequestPending && resumed) {
             checkRestrictedSmsRoleAndContinue(0);
         }
     }
 
     private void checkRestrictedSmsRoleAndContinue(int attempt) {
-        if (!restrictedSmsRoleRequestPending) return;
+        if (!resumed || !restrictedSmsRoleRequestPending) return;
         if (isDefaultSmsApp()) {
             restrictedSmsRoleRequestPending = false;
             restrictedSmsRoleChangedByUs = true;
@@ -1757,10 +1673,10 @@ public class MainActivity extends Activity {
             editor.apply();
             if (pendingBackupAfterSmsRole) {
                 pendingBackupAfterSmsRole = false;
-                startManualBackupFlow();
+                createManualBackup();
             }
         } else if (attempt < MAX_SMS_ROLE_CHECKS) {
-            new Handler(Looper.getMainLooper()).postDelayed(
+            restoreRoleChecks.postDelayed(
                     () -> checkRestrictedSmsRoleAndContinue(attempt + 1), SMS_ROLE_CHECK_DELAY_MS);
         } else {
             pendingBackupAfterSmsRole = false;

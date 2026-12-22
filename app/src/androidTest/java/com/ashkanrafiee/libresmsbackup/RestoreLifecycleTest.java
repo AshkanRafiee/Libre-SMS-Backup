@@ -199,10 +199,7 @@ public class RestoreLifecycleTest extends TestCase {
             return super.getSharedPreferences("test_manual_" + name, mode);
         }
 
-        void dropProcessState() throws Exception {
-            Field active = ManualBackupService.class.getDeclaredField("active");
-            active.setAccessible(true);
-            active.set(null, null);
+        void dropProcessState() {
             ManualBackupService.state = null;
         }
 

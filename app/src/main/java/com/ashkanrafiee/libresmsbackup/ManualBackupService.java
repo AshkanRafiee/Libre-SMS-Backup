@@ -77,8 +77,12 @@ public final class ManualBackupService extends Service {
         }
     }
 
+    static boolean isRunning() {
+        return state != null && state.running;
+    }
+
     static void start(Context context) throws Exception {
-        if (state != null && state.running) return;
+        if (isRunning()) return;
         Run next = new Run(context);
         Intent intent = new Intent(context, ManualBackupService.class).setAction(next.id);
         if (context.startForegroundService(intent) == null) throw new IllegalStateException();
@@ -185,8 +189,10 @@ public final class ManualBackupService extends Service {
                         .putInt("manual_last_omitted_attachments", summary.omittedAttachments)
                         .remove(IN_PROGRESS).remove("manual_last_error").apply();
             });
-            try { ScheduleManager.prune(this, current.folder, () -> current.stopped != 0); }
-            catch (Exception ignored) { }
+            if (summary.omittedAttachments == 0) {
+                try { ScheduleManager.prune(this, current.folder, () -> current.stopped != 0); }
+                catch (Exception ignored) { }
+            }
         } catch (Exception error) {
             String detail = BackupFailure.message(this, error);
             if (error instanceof SmsAccess.RestrictedException) fallback = R.string.error_sms_restricted;
