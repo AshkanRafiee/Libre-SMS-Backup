@@ -71,6 +71,30 @@ public class ScheduledBackupResultTest extends TestCase {
         });
     }
 
+    public void testRetentionOnlyDeletesGeneratedFilesWithRealDates() throws Exception {
+        withProvider(false, (context, provider, manager) -> {
+            ScheduleManager.prefs(context).edit().putInt("retention_keep", 1).apply();
+            String file = "application/octet-stream";
+            String dir = DocumentsContract.Document.MIME_TYPE_DIR;
+            provider.children = new Object[][] {
+                    {"new", "sms-backup-20240301-000000.lsb", file},
+                    {"old", "sms-backup-20240229-235959-99.lsb.enc", file},
+                    {"folder", "sms-backup-20200101-000000.lsb", dir},
+                    {"partial-folder", "sms-backup-20200101-000000.lsb.partial", dir},
+                    {"unknown", "sms-backup-20200101-000000.lsb", null},
+                    {"copy", "sms-backup-20200101-000000-copy.lsb", file},
+                    {"zero", "sms-backup-20200101-000000-0.lsb", file},
+                    {"padded", "sms-backup-20200101-000000-01.lsb.enc", file},
+                    {"large", "sms-backup-20200101-000000-100.lsb.partial", file},
+                    {"date", "sms-backup-20230229-120000.lsb", file},
+                    {"time", "sms-backup-20200101-240000.lsb.partial", file}
+            };
+            ScheduleManager.prune(context);
+            assertEquals(1, provider.deleted);
+            assertEquals("old", DocumentsContract.getDocumentId(provider.lastDeleted));
+        });
+    }
+
     private interface Scenario {
         void run(Context context, TestProvider provider, NotificationManager manager);
     }
@@ -156,6 +180,7 @@ public class ScheduledBackupResultTest extends TestCase {
         private static final Uri PARTIAL = Uri.parse("content://test.backups/tree/root/document/partial");
         private static final Uri SAVED = Uri.parse("content://test.backups/tree/root/document/saved");
         Runnable onVerify, onRename, onRetention;
+        Object[][] children = {};
         int retentionScans;
         int mmsVisits;
         Uri lastDeleted;
@@ -199,6 +224,9 @@ public class ScheduledBackupResultTest extends TestCase {
                         onRetention.run();
                         return row(projection, "old", "sms-backup-20200101-000000.lsb.partial", "application/octet-stream");
                     }
+                    MatrixCursor cursor = new MatrixCursor(projection);
+                    for (Object[] child : children) cursor.addRow(child);
+                    return cursor;
                 }
                 return new MatrixCursor(projection);
             }

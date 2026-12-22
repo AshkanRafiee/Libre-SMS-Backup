@@ -24,17 +24,19 @@ import java.text.DateFormat;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
+import java.time.format.ResolverStyle;
 import java.util.ArrayList;
 import java.util.Calendar;
-import java.util.Collections;
-import java.util.Comparator;
 import java.util.Date;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /** SAF folder, calendar calculation, alarm, and retention policy for scheduled backups. */
 final class ScheduleManager {
@@ -58,7 +60,12 @@ final class ScheduleManager {
     private static final String PAUSED_MINUTE = "restricted_paused_minute";
     private static final String PAUSED_WEEKDAY = "restricted_paused_weekday";
     private static final String PAUSED_MONTHDAY = "restricted_paused_monthday";
-    private static final DateTimeFormatter BACKUP_TIMESTAMP = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss", Locale.US);
+    private static final DateTimeFormatter BACKUP_TIMESTAMP = DateTimeFormatter
+            .ofPattern("uuuuMMdd-HHmmss", Locale.US).withResolverStyle(ResolverStyle.STRICT);
+    private static final Pattern BACKUP_NAME = Pattern.compile(
+            "(sms-backup-((?!0000)[0-9]{8}-[0-9]{6})(?:-[1-9][0-9]?)?)(?:"
+                    + Pattern.quote(ArchiveFormat.FILE_EXTENSION) + "|"
+                    + Pattern.quote(ArchiveFormat.ENCRYPTED_FILE_EXTENSION) + ")(\\.partial)?");
 
     private ScheduleManager() {}
 
@@ -245,32 +252,37 @@ final class ScheduleManager {
         try { children = DocumentsContract.buildChildDocumentsUriUsingTree(folder, DocumentsContract.getTreeDocumentId(folder)); }
         catch (Exception e) { return; }
         Map<String, List<String>> filesBySet = new HashMap<>();
+        List<StoredBackup> stored = new ArrayList<>();
         List<String> stalePartials = new ArrayList<>();
+        LocalDateTime now = LocalDateTime.now();
         String[] projection = {DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME, DocumentsContract.Document.COLUMN_MIME_TYPE};
         try (Cursor cursor = context.getContentResolver().query(children, projection, null, null, null)) {
             if (cursor == null) return;
             int id = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DOCUMENT_ID);
             int name = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DISPLAY_NAME);
+            int mime = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_MIME_TYPE);
+            if (id < 0 || name < 0 || mime < 0) return;
             while (cursor.moveToNext()) {
                 if (cancelled.getAsBoolean()) return;
-                String display = name < 0 ? null : cursor.getString(name);
-                String archiveName = partialArchiveName(display);
-                if (archiveName != null && isStalePartial(archiveName)) {
-                    stalePartials.add(cursor.getString(id));
+                String type = cursor.getString(mime);
+                if (type == null || type.isEmpty() || DocumentsContract.Document.MIME_TYPE_DIR.equals(type)
+                        || cursor.isNull(name) || cursor.isNull(id)) continue;
+                Matcher match = BACKUP_NAME.matcher(cursor.getString(name));
+                if (!match.matches()) continue;
+                LocalDateTime timestamp;
+                try { timestamp = LocalDateTime.parse(match.group(2), BACKUP_TIMESTAMP); }
+                catch (DateTimeParseException ignored) { continue; }
+                String documentId = cursor.getString(id);
+                if (match.group(3) != null) {
+                    if (timestamp.isBefore(now.minusHours(1))) stalePartials.add(documentId);
                     continue;
                 }
-                if (!isRetentionCandidate(display)) continue;
-                String set = stripExtension(display);
-                String documentId = cursor.getString(id);
+                String set = match.group(1);
+                if (!filesBySet.containsKey(set)) stored.add(new StoredBackup(set, timestamp));
                 filesBySet.computeIfAbsent(set, ignored -> new ArrayList<>()).add(documentId);
             }
         } catch (Exception ignored) { return; }
-        List<StoredBackup> stored = new ArrayList<>();
-        for (String set : filesBySet.keySet()) {
-            LocalDateTime timestamp = parseTimestamp(set);
-            if (timestamp != null) stored.add(new StoredBackup(set, timestamp));
-        }
-        Set<String> keep = RetentionDecider.decide(stored, retentionPolicy(context), LocalDateTime.now());
+        Set<String> keep = RetentionDecider.decide(stored, retentionPolicy(context), now);
         ContentResolver resolver = context.getContentResolver();
         for (String documentId : stalePartials) {
             if (cancelled.getAsBoolean()) return;
@@ -291,34 +303,11 @@ final class ScheduleManager {
         }
     }
 
-    private static boolean isRetentionCandidate(String name) {
-        return name != null && name.startsWith("sms-backup-")
-                && (name.endsWith(ArchiveFormat.FILE_EXTENSION) || name.endsWith(ArchiveFormat.ENCRYPTED_FILE_EXTENSION))
-                && parseTimestamp(stripExtension(name)) != null;
-    }
-
-    private static String partialArchiveName(String name) {
-        if (name == null || !name.endsWith(".partial")) return null;
-        return name.substring(0, name.length() - ".partial".length());
-    }
-
-    private static boolean isStalePartial(String archiveName) {
-        return isRetentionCandidate(archiveName)
-                && parseTimestamp(stripExtension(archiveName)) != null
-                && parseTimestamp(stripExtension(archiveName)).isBefore(LocalDateTime.now().minusHours(1));
-    }
-
-    private static String stripExtension(String name) {
-        if (name.endsWith(ArchiveFormat.ENCRYPTED_FILE_EXTENSION))
-            return name.substring(0, name.length() - ArchiveFormat.ENCRYPTED_FILE_EXTENSION.length());
-        return name.substring(0, name.length() - ArchiveFormat.FILE_EXTENSION.length());
-    }
-
     private static String uniqueBackupName(Context context, Uri folder, String base, String extension) {
         try {
             Uri children = DocumentsContract.buildChildDocumentsUriUsingTree(folder,
                     DocumentsContract.getTreeDocumentId(folder));
-            java.util.HashSet<String> names = new java.util.HashSet<>();
+            Set<String> names = new HashSet<>();
             try (Cursor cursor = context.getContentResolver().query(children,
                     new String[]{DocumentsContract.Document.COLUMN_DISPLAY_NAME}, null, null, null)) {
                 if (cursor != null) while (cursor.moveToNext()) names.add(cursor.getString(0));
@@ -329,16 +318,6 @@ final class ScheduleManager {
             }
         } catch (Exception ignored) { }
         return base + extension;
-    }
-
-    private static LocalDateTime parseTimestamp(String set) {
-        if (!set.startsWith("sms-backup-")) return null;
-        String value = set.substring("sms-backup-".length());
-        // The timestamp is always 15 characters; an optional collision suffix
-        // follows it and is ignored for the retention date.
-        if (value.length() > 15) value = value.substring(0, 15);
-        try { return LocalDateTime.parse(value, BACKUP_TIMESTAMP); }
-        catch (DateTimeParseException ignored) { return null; }
     }
 
     static void scheduleNext(Context context) {
