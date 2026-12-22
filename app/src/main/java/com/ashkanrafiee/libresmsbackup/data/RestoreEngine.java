@@ -69,7 +69,7 @@ public final class RestoreEngine {
 
     public static ArchiveSummary inspect(FileChannel plaintext) throws IOException {
         ArchiveSummary result = new ArchiveSummary();
-        int schema = -1;
+        long schema = -1;
         try (JsonReader reader = openJson(plaintext)) {
             Set<String> sections = new HashSet<>();
             reader.beginObject();
@@ -79,7 +79,7 @@ public final class RestoreEngine {
                         || "mms".equals(name) || "rcs".equals(name)) && !sections.add(name)) {
                     throw new IOException("duplicate backup section");
                 }
-                if ("schema".equals(name)) schema = reader.nextInt();
+                if ("schema".equals(name)) schema = readLong(reader);
                 else if ("sms".equals(name)) result.smsCount = countRecords(reader, result, true);
                 else if ("calls".equals(name)) result.callsCount = countRecords(reader, result, false);
                 else if ("mms".equals(name)) result.mmsCount = inspectMmsSection(reader, plaintext);
@@ -236,15 +236,16 @@ public final class RestoreEngine {
             }
             if (!columns.add(name)) throw new IOException("duplicate backup column");
             if (token == JsonToken.NULL) reader.nextNull();
-            else if (token == JsonToken.BEGIN_OBJECT) {
+            else if (isLongField(name, sms)) {
+                long value = readLong(reader);
+                if ("date".equals(name)) date = value;
+            } else if (token == JsonToken.BEGIN_OBJECT) {
                 // Match the importer's provider-blob handling without keeping the rest of the row.
                 ContentValues blob = new ContentValues(1);
                 readEncodedValue(reader, blob, name);
-                if ("date".equals(name) && blob.containsKey(name)) date = null;
-            } else if (isLongField(name, sms)) {
-                long value = token == JsonToken.NUMBER ? reader.nextLong() : parseLong(reader.nextString());
-                if ("date".equals(name)) date = value;
-            } else if (token == JsonToken.STRING || token == JsonToken.NUMBER) {
+            } else if (token == JsonToken.NUMBER) {
+                finiteDouble(reader.nextString());
+            } else if (token == JsonToken.STRING) {
                 reader.skipValue();
             } else {
                 throw new IOException("invalid backup row value");
@@ -274,7 +275,7 @@ public final class RestoreEngine {
                             throw new IOException("duplicate MMS message field");
                         }
                         if ("row".equals(field)) inspectRecord(reader, false);
-                        else if ("dateMs".equals(field)) reader.nextLong();
+                        else if ("dateMs".equals(field)) readLong(reader);
                         else if ("threadRecipients".equals(field)) readThreadRecipients(reader);
                         else if ("parts".equals(field)) inspectWrappedRecords(reader, plaintext);
                         else if ("addresses".equals(field)) inspectWrappedRecords(reader, null);
@@ -389,15 +390,14 @@ public final class RestoreEngine {
             // Provider IDs and thread IDs are local to a device and must never be restored.
             if (name == null || isNonPortableColumn(name) || (sms && !isRestorableSmsColumn(name))) {
                 reader.skipValue();
+            } else if (isLongField(name, sms)) {
+                values.put(name, readLong(reader));
             } else if (reader.peek() == JsonToken.BEGIN_OBJECT) {
                 readEncodedValue(reader, values, name);
-            } else if (isLongField(name, sms)) {
-                if (reader.peek() == JsonToken.NUMBER) values.put(name, reader.nextLong());
-                else values.put(name, parseLong(reader.nextString()));
             } else if (reader.peek() == JsonToken.NUMBER) {
                 String raw = reader.nextString();
                 try { values.put(name, Long.parseLong(raw)); }
-                catch (NumberFormatException ignored) { values.put(name, Double.parseDouble(raw)); }
+                catch (NumberFormatException ignored) { values.put(name, finiteDouble(raw)); }
             } else {
                 values.put(name, reader.nextString());
             }
@@ -536,7 +536,7 @@ public final class RestoreEngine {
         while (reader.hasNext()) {
             String name = reader.nextName();
             if ("row".equals(name)) message.putAll(readRecord(reader, false));
-            else if ("dateMs".equals(name)) dateMs = reader.nextLong();
+            else if ("dateMs".equals(name)) dateMs = readLong(reader);
             else if ("threadRecipients".equals(name)) threadRecipients = readThreadRecipients(reader);
             else if ("parts".equals(name)) readMmsParts(reader, parts);
             else if ("addresses".equals(name)) readMmsAddresses(reader, addresses);
@@ -951,8 +951,22 @@ public final class RestoreEngine {
         }
     }
 
-    private static long parseLong(String value) {
-        try { return Long.parseLong(value); } catch (NumberFormatException ignored) { return 0L; }
+    private static long readLong(JsonReader reader) throws IOException {
+        String value = reader.nextString();
+        // JsonReader.nextLong can round overflow or fractions through double. Keep exact
+        // integral decimal/exponent forms, with bounded work for untrusted numeric strings.
+        if (value.length() > 64) throw new IOException("invalid backup integer");
+        try {
+            return new BigDecimal(value).longValueExact();
+        } catch (NumberFormatException | ArithmeticException invalid) {
+            throw new IOException("invalid backup integer");
+        }
+    }
+
+    private static double finiteDouble(String raw) throws IOException {
+        double value = Double.parseDouble(raw);
+        if (!Double.isFinite(value)) throw new IOException("invalid backup number");
+        return value;
     }
 
     public static final class RestoreSummary {

@@ -48,7 +48,7 @@ public class RestoreEngineTest extends TestCase {
     public void testInspectTracksSmsAndCallDateBounds() throws Exception {
         File archive = File.createTempFile("libresms-restore-test-", ".json");
         try {
-            String json = "{\"schema\":2,\"sms\":[{\"date\":30},{\"date\":10}],"
+            String json = "{\"schema\":2,\"sms\":[{\"date\":3e1},{\"date\":\"10.0\"}],"
                     + "\"calls\":[{\"date\":70},{\"date\":40}]}";
             try (FileOutputStream output = new FileOutputStream(archive)) {
                 output.write(json.getBytes(StandardCharsets.UTF_8));
@@ -118,6 +118,12 @@ public class RestoreEngineTest extends TestCase {
     public void testInspectRejectsMalformedRecordStructures() throws Exception {
         String[] malformedSections = {
                 "\"sms\":[{\"body\":[]}]",
+                "\"sms\":[{\"date\":\"oops\"}]",
+                "\"sms\":[{\"date\":9223372036854775808}]",
+                "\"sms\":[{\"read\":{\"encoding\":\"base64\",\"data\":\"YQ==\"}}]",
+                "\"calls\":[{\"duration\":1.00000000000000001}]",
+                "\"calls\":[{\"vendor_number\":1e999}]",
+                "\"mms\":{\"messages\":[{\"dateMs\":\"-9223372036854775809\"}]}",
                 "\"calls\":[{\"duration\":true}]",
                 "\"calls\":[{\"duration\":1,\"DURATION\":2}]",
                 "\"sms\":[{\"body\":\"earlier\"}],\"sms\":[]",
