@@ -4,7 +4,9 @@ import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.Instrumentation;
+import android.content.ComponentName;
 import android.content.Context;
+import android.content.ContextWrapper;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
@@ -35,7 +37,7 @@ import java.util.concurrent.TimeUnit;
 
 import junit.framework.TestCase;
 
-/** Exercises the restore lifecycle without changing the device's SMS role or data. */
+/** Exercises backup and restore without changing the device's SMS role or data. */
 public class RestoreLifecycleTest extends TestCase {
     private final Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
     private final Context context = instrumentation.getTargetContext();
@@ -74,13 +76,7 @@ public class RestoreLifecycleTest extends TestCase {
                 output.write(("{\"schema\":" + ArchiveFormat.PAYLOAD_SCHEMA + ",\"sms\":[{}],\"calls\":[{}]}")
                         .getBytes(StandardCharsets.UTF_8));
             }
-            if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
-                    != PackageManager.PERMISSION_GRANTED) {
-                instrumentation.getUiAutomation().grantRuntimePermission(
-                        context.getPackageName(), Manifest.permission.POST_NOTIFICATIONS);
-            }
-            activity = (MainActivity) instrumentation.startActivitySync(
-                    new Intent(context, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            launch();
             onMain(() -> {
                 activity.onActivityResult(MainActivity.REQUEST_OPEN, Activity.RESULT_OK,
                         new Intent().setData(Uri.fromFile(archive)));
@@ -116,6 +112,116 @@ public class RestoreLifecycleTest extends TestCase {
             if (activity != null) onMain(() -> { activity.finish(); return null; });
             archive.delete();
         }
+    }
+
+    public void testDeniedStartRetryAndInterruptedBackupRecovery() throws Exception {
+        onMain(() -> {
+            PendingStart pending = new PendingStart(context);
+            SharedPreferences prefs = ScheduleManager.prefs(pending);
+            prefs.edit().clear().putLong("manual_last_success", 123L).apply();
+            pending.reject = true;
+            try {
+                try {
+                    ManualBackupService.start(pending);
+                    fail("Denied start was reported as successful");
+                } catch (IllegalStateException expected) {
+                    assertEquals(1, pending.starts);
+                }
+                assertFalse(prefs.contains("manual_in_progress"));
+                pending.reject = false;
+                ManualBackupService.start(pending);
+                ManualBackupService.start(pending);
+                assertEquals(2, pending.starts);
+                assertTrue(prefs.getBoolean("manual_in_progress", false));
+                ManualBackupService.recover(pending);
+                assertTrue(ManualBackupService.state.running);
+                pending.dropProcessState();
+                ManualBackupService.recover(pending);
+                assertFalse(ManualBackupService.state.running);
+                assertFalse(ManualBackupService.state.success);
+                assertFalse(prefs.contains("manual_in_progress"));
+                assertEquals(context.getString(R.string.manual_backup_interrupted),
+                        prefs.getString("manual_last_error", null));
+                assertEquals(123L, prefs.getLong("manual_last_success", 0));
+                return null;
+            } finally {
+                pending.dropProcessState();
+                prefs.edit().clear().apply();
+            }
+        });
+    }
+
+    public void testManualBackupSurvivesRecreationAndCanStillBeCancelled() throws Exception {
+        PendingStart pending = new PendingStart(context);
+        try {
+            launch();
+            onMain(() -> {
+                ManualBackupService.start(pending);
+                assertTrue(ManualBackupService.state.running);
+                assertTrue(ManualBackupService.state.cancellable);
+                return null;
+            });
+            recreate();
+            onMain(() -> {
+                assertEquals(1, pending.starts);
+                assertTrue(ManualBackupService.state.running);
+                Field field = MainActivity.class.getDeclaredField("operationDialog");
+                field.setAccessible(true);
+                AlertDialog dialog = (AlertDialog) field.get(activity);
+                assertNotNull(dialog);
+                assertTrue(dialog.isShowing());
+                View cancel = dialog.getButton(AlertDialog.BUTTON_NEGATIVE);
+                assertEquals(View.VISIBLE, cancel.getVisibility());
+                assertTrue(cancel.isEnabled());
+                cancel.performClick();
+                assertFalse(ManualBackupService.state.cancellable);
+                assertEquals(pending.getString(R.string.backup_cancelling), ManualBackupService.state.message);
+                return null;
+            });
+        } finally {
+            onMain(() -> {
+                if (activity != null) activity.finish();
+                pending.dropProcessState();
+                ScheduleManager.prefs(pending).edit().clear().apply();
+                return null;
+            });
+        }
+    }
+
+    // Hold service delivery so recreation happens before any worker can finish.
+    private static final class PendingStart extends ContextWrapper {
+        int starts;
+        boolean reject;
+
+        PendingStart(Context context) { super(context); }
+
+        @Override public SharedPreferences getSharedPreferences(String name, int mode) {
+            return super.getSharedPreferences("test_manual_" + name, mode);
+        }
+
+        void dropProcessState() throws Exception {
+            Field active = ManualBackupService.class.getDeclaredField("active");
+            active.setAccessible(true);
+            active.set(null, null);
+            ManualBackupService.state = null;
+        }
+
+        @Override public ComponentName startForegroundService(Intent intent) {
+            assertEquals(new ComponentName(this, ManualBackupService.class), intent.getComponent());
+            starts++;
+            if (reject) throw new IllegalStateException("Foreground start denied");
+            return intent.getComponent();
+        }
+    }
+
+    private void launch() {
+        if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED) {
+            instrumentation.getUiAutomation().grantRuntimePermission(
+                    context.getPackageName(), Manifest.permission.POST_NOTIFICATIONS);
+        }
+        activity = (MainActivity) instrumentation.startActivitySync(
+                new Intent(context, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
     }
 
     private RestoreSession awaitSelection() throws Exception {
