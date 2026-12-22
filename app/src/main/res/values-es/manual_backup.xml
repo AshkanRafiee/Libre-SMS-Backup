@@ -2,4 +2,6 @@
     <string name="manual_backup_interrupted">Se interrumpió la copia de seguridad. Inicia una nueva.</string>
     <string name="manual_backup_timeout">Se agotó el tiempo para la copia de seguridad. Inicia una nueva.</string>
     <string name="manual_backup_failed">Falló la copia de seguridad manual</string>
+    <string name="backup_check_access_title">Copia guardada • Comprueba el acceso a los mensajes</string>
+    <string name="backup_check_access_detail">Es posible que Android haya ocultado mensajes. Comprueba la cantidad de mensajes antes de confiar en esta copia de seguridad. Se conservaron las copias anteriores.</string>
 </resources>

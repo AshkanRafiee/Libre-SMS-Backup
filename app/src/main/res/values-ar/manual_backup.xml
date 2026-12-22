@@ -2,4 +2,6 @@
     <string name="manual_backup_interrupted">انقطع النسخ الاحتياطي. ابدأ نسخة احتياطية جديدة.</string>
     <string name="manual_backup_timeout">انتهت مهلة النسخ الاحتياطي. ابدأ نسخة احتياطية جديدة.</string>
     <string name="manual_backup_failed">فشل النسخ الاحتياطي اليدوي</string>
+    <string name="backup_check_access_title">تم حفظ النسخة الاحتياطية • تحقّق من إمكانية الوصول إلى الرسائل</string>
+    <string name="backup_check_access_detail">ربما أخفى Android بعض الرسائل. تحقّق من أعداد الرسائل قبل الاعتماد على هذه النسخة الاحتياطية. تم الاحتفاظ بالنسخ الاحتياطية السابقة.</string>
 </resources>

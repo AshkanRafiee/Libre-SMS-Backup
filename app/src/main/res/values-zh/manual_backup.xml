@@ -2,4 +2,6 @@
     <string name="manual_backup_interrupted">备份已中断。请重新开始备份。</string>
     <string name="manual_backup_timeout">备份超时。请重新开始备份。</string>
     <string name="manual_backup_failed">手动备份失败</string>
+    <string name="backup_check_access_title">备份已保存 • 请检查消息访问权限</string>
+    <string name="backup_check_access_detail">Android 可能隐藏了部分消息。请先核对各类消息的数量，再决定是否可以依赖此备份。已保留旧备份。</string>
 </resources>

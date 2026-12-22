@@ -2,4 +2,6 @@
     <string name="manual_backup_interrupted">Backup unterbrochen. Starte ein neues Backup.</string>
     <string name="manual_backup_timeout">Zeitlimit für das Backup erreicht. Starte ein neues Backup.</string>
     <string name="manual_backup_failed">Manuelles Backup fehlgeschlagen</string>
+    <string name="backup_check_access_title">Backup gespeichert • Nachrichtenzugriff prüfen</string>
+    <string name="backup_check_access_detail">Android hat möglicherweise Nachrichten ausgeblendet. Prüfe die Anzahl der Nachrichten, bevor du dich auf dieses Backup verlässt. Ältere Backups wurden behalten.</string>
 </resources>

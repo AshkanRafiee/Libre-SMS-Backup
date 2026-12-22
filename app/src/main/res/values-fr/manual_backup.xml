@@ -2,4 +2,6 @@
     <string name="manual_backup_interrupted">Sauvegarde interrompue. Lancez une nouvelle sauvegarde.</string>
     <string name="manual_backup_timeout">Délai de sauvegarde dépassé. Lancez une nouvelle sauvegarde.</string>
     <string name="manual_backup_failed">Échec de la sauvegarde manuelle</string>
+    <string name="backup_check_access_title">Sauvegarde enregistrée • Vérifiez l’accès aux messages</string>
+    <string name="backup_check_access_detail">Android a peut-être masqué des messages. Vérifiez le nombre de messages avant de vous fier à cette sauvegarde. Les sauvegardes précédentes ont été conservées.</string>
 </resources>

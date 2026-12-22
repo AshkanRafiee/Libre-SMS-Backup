@@ -2,4 +2,6 @@
     <string name="manual_backup_interrupted">Yedekleme kesintiye uğradı. Yeni bir yedekleme başlatın.</string>
     <string name="manual_backup_timeout">Yedekleme zaman aşımına uğradı. Yeni bir yedekleme başlatın.</string>
     <string name="manual_backup_failed">Manuel yedekleme başarısız oldu</string>
+    <string name="backup_check_access_title">Yedek kaydedildi • Mesaj erişimini kontrol edin</string>
+    <string name="backup_check_access_detail">Android bazı mesajları gizlemiş olabilir. Bu yedeğe güvenmeden önce mesaj sayılarını kontrol edin. Eski yedekler korundu.</string>
 </resources>

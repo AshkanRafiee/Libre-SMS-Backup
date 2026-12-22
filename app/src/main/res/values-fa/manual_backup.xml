@@ -2,4 +2,6 @@
     <string name="manual_backup_interrupted">پشتیبان‌گیری قطع شد. دوباره پشتیبان بگیرید.</string>
     <string name="manual_backup_timeout">مهلت پشتیبان‌گیری به پایان رسید. دوباره پشتیبان بگیرید.</string>
     <string name="manual_backup_failed">پشتیبان‌گیری دستی ناموفق بود</string>
+    <string name="backup_check_access_title">نسخهٔ پشتیبان ذخیره شد • دسترسی به پیام‌ها را بررسی کنید</string>
+    <string name="backup_check_access_detail">ممکن است اندروید برخی پیام‌ها را پنهان کرده باشد. پیش از اتکا به این نسخهٔ پشتیبان، تعداد پیام‌ها را بررسی کنید. نسخه‌های پشتیبان قبلی حفظ شدند.</string>
 </resources>

@@ -2,4 +2,6 @@
     <string name="manual_backup_interrupted">Backup interrupted. Start a new backup.</string>
     <string name="manual_backup_timeout">Backup timed out. Start a new backup.</string>
     <string name="manual_backup_failed">Manual backup failed</string>
+    <string name="backup_check_access_title">Backup saved • Check message access</string>
+    <string name="backup_check_access_detail">Android may have hidden messages. Check the message counts before relying on this backup. Older backups were kept.</string>
 </resources>
