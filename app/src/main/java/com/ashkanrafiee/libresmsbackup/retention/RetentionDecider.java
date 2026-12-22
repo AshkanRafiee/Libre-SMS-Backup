@@ -28,14 +28,11 @@ public final class RetentionDecider {
 
     private static Set<String> periodic(List<StoredBackup> backups, RetentionPolicy policy, LocalDate now) {
         List<StoredBackup> sorted = newestFirst(backups);
-        if (sorted.isEmpty()) return new HashSet<>();
-        if (policy.dailyKeep + policy.weeklyKeep + policy.monthlyKeep == 0) {
-            Set<String> safety = new HashSet<>(); safety.add(sorted.get(0).id); return safety;
-        }
         Set<String> keep = new HashSet<>();
         if (policy.dailyKeep > 0) pick(sorted, keep, now, policy.dailyKeep, Frame.DAY);
         if (policy.weeklyKeep > 0) pick(sorted, keep, now, policy.weeklyKeep, Frame.WEEK);
         if (policy.monthlyKeep > 0) pick(sorted, keep, now, policy.monthlyKeep, Frame.MONTH);
+        if (keep.isEmpty() && !sorted.isEmpty()) keep.add(sorted.get(0).id);
         return keep;
     }
 

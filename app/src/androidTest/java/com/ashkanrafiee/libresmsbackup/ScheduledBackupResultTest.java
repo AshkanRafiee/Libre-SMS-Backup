@@ -71,6 +71,36 @@ public class ScheduledBackupResultTest extends TestCase {
         });
     }
 
+    public void testScheduledRetentionProtectsRenamedDocumentAfterClockRollback() throws Exception {
+        withProvider(false, (context, provider, manager) -> {
+            ScheduleManager.prefs(context).edit().putInt("retention_keep", 1).apply();
+            String file = "application/octet-stream";
+            provider.children = new Object[][] {
+                    {"future", "sms-backup-20240302-000000.lsb", file},
+                    {"saved", "sms-backup-20240301-000000.lsb", file},
+                    {"old", "sms-backup-20240229-235959.lsb", file}
+            };
+            ScheduledBackupReceiver.runOnce(context);
+            assertEquals(1, provider.published);
+            assertEquals(1, provider.deleted);
+            assertEquals("old", DocumentsContract.getDocumentId(provider.lastDeleted));
+        });
+    }
+
+    public void testRetentionProtectsSameSecondPublishEvenWithStalePartialListing() throws Exception {
+        withProvider(false, (context, provider, manager) -> {
+            ScheduleManager.prefs(context).edit().putInt("retention_keep", 1).apply();
+            String file = "application/octet-stream";
+            provider.children = new Object[][] {
+                    {"first", "sms-backup-20240301-000000.lsb", file},
+                    {"saved", "sms-backup-20240301-000000-1.lsb", file},
+                    {"saved", "sms-backup-20240301-000000-1.lsb.partial", file}
+            };
+            ScheduleManager.prune(context, ScheduleManager.folder(context), TestProvider.SAVED, () -> false);
+            assertEquals(0, provider.deleted);
+        });
+    }
+
     public void testRetentionOnlyDeletesGeneratedFilesWithRealDates() throws Exception {
         withProvider(false, (context, provider, manager) -> {
             ScheduleManager.prefs(context).edit().putInt("retention_keep", 1).apply();

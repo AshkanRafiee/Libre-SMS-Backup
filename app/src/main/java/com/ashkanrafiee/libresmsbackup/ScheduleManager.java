@@ -266,13 +266,17 @@ final class ScheduleManager {
     }
 
     static void prune(Context context) {
-        prune(context, folder(context), () -> false);
+        prune(context, folder(context), null, () -> false);
     }
 
-    static synchronized void prune(Context context, Uri folder, BooleanSupplier cancelled) {
+    static synchronized void prune(Context context, Uri folder, Uri published, BooleanSupplier cancelled) {
         if (folder == null || cancelled.getAsBoolean()) return;
         Uri children;
-        try { children = DocumentsContract.buildChildDocumentsUriUsingTree(folder, DocumentsContract.getTreeDocumentId(folder)); }
+        String publishedId;
+        try {
+            children = DocumentsContract.buildChildDocumentsUriUsingTree(folder, DocumentsContract.getTreeDocumentId(folder));
+            publishedId = published == null ? null : DocumentsContract.getDocumentId(published);
+        }
         catch (Exception e) { return; }
         Map<String, List<String>> filesBySet = new HashMap<>();
         List<StoredBackup> stored = new ArrayList<>();
@@ -297,7 +301,7 @@ final class ScheduleManager {
                 catch (DateTimeParseException ignored) { continue; }
                 String documentId = cursor.getString(id);
                 if (match.group(3) != null) {
-                    if (timestamp.isBefore(now.minusHours(1)) && !isActive(folder, documentId)) {
+                    if (!documentId.equals(publishedId) && timestamp.isBefore(now.minusHours(1)) && !isActive(folder, documentId)) {
                         stalePartials.add(documentId);
                     }
                     continue;
@@ -317,7 +321,8 @@ final class ScheduleManager {
             } catch (Exception ignored) { }
         }
         for (Map.Entry<String, List<String>> entry : filesBySet.entrySet()) {
-            if (keep.contains(entry.getKey())) continue;
+            // Filename time can predate midnight, tie another export, or follow a clock rollback.
+            if (keep.contains(entry.getKey()) || entry.getValue().contains(publishedId)) continue;
             for (String documentId : entry.getValue()) {
                 if (cancelled.getAsBoolean()) return;
                 try {

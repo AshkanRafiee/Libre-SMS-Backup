@@ -20,6 +20,16 @@ public class RetentionDeciderTest extends TestCase {
         assertFalse(keep.contains("older"));
     }
 
+    public void testPeriodicKeepsNewestWhenMidnightExpiresEveryBackup() {
+        LocalDateTime midnight = LocalDateTime.of(2026, 10, 16, 0, 0);
+        Set<String> keep = RetentionDecider.decide(Arrays.asList(
+                new StoredBackup("old", midnight.minusDays(2)),
+                new StoredBackup("latest", midnight.minusSeconds(1))),
+                new RetentionPolicy(RetentionPolicy.Mode.PERIODIC, 5, 1, 0, 0), midnight);
+        assertEquals(1, keep.size());
+        assertTrue(keep.contains("latest"));
+    }
+
     public void testPeriodicKeepsRecentDailyFrames() {
         LocalDateTime now = LocalDateTime.of(2026, 10, 16, 12, 0);
         Set<String> keep = RetentionDecider.decide(Arrays.asList(

@@ -119,7 +119,7 @@ public final class ScheduledBackupReceiver extends BroadcastReceiver {
                 published = true;
                 recordSuccess(context, summary);
                 if (summary.omittedAttachments == 0) {
-                    try { ScheduleManager.prune(context, folder, cancelled); } catch (Exception ignored) { }
+                    try { ScheduleManager.prune(context, folder, destination, cancelled); } catch (Exception ignored) { }
                 }
             }
         } catch (Exception error) {
