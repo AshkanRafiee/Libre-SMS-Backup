@@ -129,6 +129,9 @@ public class RestoreEngineTest extends TestCase {
                 "\"mms\":{\"messages\":[{\"parts\":[{\"row\":[] }]}]}",
                 "\"mms\":{\"messages\":[{\"parts\":[{\"dataBase64\":null}]}]}",
                 "\"mms\":{\"messages\":[{\"parts\":[{\"dataBase64\":\"a===\"}]}]}",
+                "\"mms\":{\"messages\":[{\"parts\":[{\"dataBase64\":\"Y!Q==\"}]}]}",
+                "\"mms\":{\"messages\":[{\"parts\":[{\"dataBase64\":\"YQ==\\u0100\"}]}]}",
+                "\"rcs\":{\"files\":[{\"dataBase64\":\"YQ==!\"}]}",
                 "\"mms\":{\"messages\":[{\"addresses\":[0]}]}",
                 "\"rcs\":{\"chats\":[{\"row\":null}]}",
                 "\"rcs\":{\"files\":[false]}"
@@ -167,7 +170,7 @@ public class RestoreEngineTest extends TestCase {
                     + "\"row\":{\"msg_box\":1,\"date\":4}}]},"
                     + "\"calls\":[{\"vendor_blob\":{\"data\":\"Yg==\",\"extra\":[true],\"encoding\":\"base64\"},"
                     + "\"vendor_number\":1.25,\"date\":\"10\",\"name\":null}],"
-                    + "\"rcs\":{\"files\":[{\"dataBase64\":\"Yw==\",\"row\":{\"vendor_column\":\"file\"}}],"
+                    + "\"rcs\":{\"files\":[{\"dataBase64\":\" Y\\tw\\r\\n\",\"row\":{\"vendor_column\":\"file\"}}],"
                     + "\"chats\":[{\"row\":{\"text\":\"chat\",\"remote_uri\":\"+1\",\"timestamp\":\"25\"}}]},"
                     + "\"sms\":[{\"body\":\"message\",\"date\":\"20\",\"vendor_ignored\":{\"anything\":true}}],"
                     + "\"schema\":2}";

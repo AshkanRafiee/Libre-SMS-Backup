@@ -323,7 +323,8 @@ final class AttachmentJsonInput extends InputStream {
                     if (value < 0 || value == '=' || value == '+' || value == '/'
                             || (value >= 'A' && value <= 'Z') || (value >= 'a' && value <= 'z')
                             || (value >= '0' && value <= '9')) return value;
-                    // Match the legacy Android decoder, which skips non-Base64 bytes.
+                    if (value != ' ' && value != '\t' && value != '\r' && value != '\n')
+                        throw new IOException("invalid attachment Base64 character");
                 }
             }
         };

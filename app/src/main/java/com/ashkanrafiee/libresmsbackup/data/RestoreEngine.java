@@ -83,7 +83,7 @@ public final class RestoreEngine {
                 else if ("sms".equals(name)) result.smsCount = countRecords(reader, result, true);
                 else if ("calls".equals(name)) result.callsCount = countRecords(reader, result, false);
                 else if ("mms".equals(name)) result.mmsCount = inspectMmsSection(reader, plaintext);
-                else if ("rcs".equals(name)) result.rcsCount = inspectRcsSection(reader);
+                else if ("rcs".equals(name)) result.rcsCount = inspectRcsSection(reader, plaintext);
                 else reader.skipValue();
             }
             reader.endObject();
@@ -291,7 +291,7 @@ public final class RestoreEngine {
         return count;
     }
 
-    private static int inspectRcsSection(JsonReader reader) throws IOException {
+    private static int inspectRcsSection(JsonReader reader, FileChannel plaintext) throws IOException {
         int count = 0;
         boolean seenChats = false;
         reader.beginObject();
@@ -301,7 +301,7 @@ public final class RestoreEngine {
                 if (seenChats) throw new IOException("duplicate RCS chats section");
                 seenChats = true;
                 count = inspectWrappedRecords(reader, null);
-            } else if ("files".equals(name)) inspectWrappedRecords(reader, null);
+            } else if ("files".equals(name)) inspectWrappedRecords(reader, plaintext);
             else reader.skipValue();
         }
         reader.endObject();
@@ -319,12 +319,12 @@ public final class RestoreEngine {
                 if ("row".equals(field)) inspectRecord(reader, false);
                 else if (attachments != null && "attachmentOmitted".equals(field)) reader.nextBoolean();
                 else if (attachments != null && "dataBase64".equals(field)) {
-                    if (seenAttachment) throw new IOException("duplicate MMS attachment");
+                    if (seenAttachment) throw new IOException("duplicate attachment");
                     seenAttachment = true;
                     try {
                         copyMmsData(attachments, reader.nextString(), DIGEST_SINK);
                     } catch (IllegalArgumentException invalid) {
-                        throw new IOException("invalid MMS attachment");
+                        throw new IOException("invalid attachment");
                     }
                 } else reader.skipValue();
             }
