@@ -153,13 +153,14 @@ public class MainActivity extends Activity {
 
     private void handleNotificationAction(Intent intent) {
         if (operationBusy || restoreSession != null || ManualBackupService.isRunning()) return;
-        if (intent == null) return;
+        if (intent == null || !ScheduledBackupReceiver.notificationIntent(this).getComponent()
+                .equals(intent.getComponent())) return;
         String action = intent.getStringExtra(ScheduledBackupReceiver.EXTRA_NOTIFICATION_ACTION);
         intent.removeExtra(ScheduledBackupReceiver.EXTRA_NOTIFICATION_ACTION);
         if (action == null || action.isEmpty()) return;
         if (ScheduledBackupReceiver.ACTION_FOLDER.equals(action)) chooseBackupFolder(false, false);
         else if (ScheduledBackupReceiver.ACTION_PERMISSION.equals(action)) explainAndRequestSchedulePermissions();
-        else if (ScheduledBackupReceiver.ACTION_SMS_ACCESS.equals(action)) requestSmsAccessForSchedule();
+        else if (ScheduledBackupReceiver.ACTION_SMS_ACCESS.equals(action)) chooseScope();
         else if (ScheduledBackupReceiver.ACTION_ENCRYPTION.equals(action)) openEncryptionSetup();
         else if (ScheduledBackupReceiver.ACTION_SCOPE.equals(action)) chooseScope();
         else if (ScheduledBackupReceiver.ACTION_RESTRICTED_MESSAGES.equals(action)) chooseScope();
@@ -597,7 +598,7 @@ public class MainActivity extends Activity {
                 if (resumeBackup) beginBackup();
                 else if (resumeSchedule) showScheduleDialog();
                 refreshSchedule();
-            } catch (SecurityException e) {
+            } catch (SecurityException | IllegalArgumentException e) {
                 Toast.makeText(this, getString(R.string.error_no_destination), Toast.LENGTH_LONG).show();
             }
         }
@@ -830,14 +831,6 @@ public class MainActivity extends Activity {
                     Uri.parse("package:" + getPackageName())));
             else openSettings();
         } catch (Exception ignored) { openSettings(); }
-    }
-
-    private void requestSmsAccessForSchedule() {
-        if (isDefaultSmsApp()) {
-            openSettings();
-        } else if (!requestDefaultSmsRole()) {
-            openSettings();
-        }
     }
 
     private boolean ensureRestrictedMessagesSmsRole() {

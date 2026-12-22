@@ -47,6 +47,8 @@
                 <data android:scheme="mmsto" />
             </intent-filter>
         </activity>
+        <activity-alias android:name=".BackupNotification" android:targetActivity=".MainActivity"
+            android:exported="false" />
         <receiver android:name=".SmsDeliverReceiver" android:exported="true"
             android:permission="android.permission.BROADCAST_SMS">
             <intent-filter>
