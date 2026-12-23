@@ -9,11 +9,8 @@
     <string name="status_checking_restore">正在检查备份…</string>
     <string name="status_restoring">正在恢复所选记录…</string>
     <string name="status_last_backup">上次备份于 %1$s</string>
-    <string name="status_last_restore">上次恢复于 %1$s</string>
     <string name="backup_now">立即备份</string>
     <string name="restore_button">从备份恢复</string>
-    <string name="sms_title">短信</string>
-    <string name="calls_title">通话记录</string>
     <string name="scope_sms_short">短信</string>
     <string name="scope_calls_short">通话</string>
     <string name="scope_restricted_short">受限</string>
@@ -35,7 +32,6 @@
     <string name="schedule_subtitle">计划备份的运行时间</string>
     <string name="retention_title">备份保留</string>
     <string name="retention_subtitle">备份集的保留时间</string>
-    <string name="schedule_encryption_message">请先启用加密并设置密码。计划备份会重复使用该密码，不会要求单独的计划密码。</string>
     <string name="schedule_encryption_optional_title">为计划备份使用加密？</string>
     <string name="schedule_encryption_optional_message">加密是可选的。选择“启用加密”可使用密码保护今后的计划存档，或选择继续不加密。之后可以更改此设置；计划备份始终使用当前的加密设置。</string>
     <string name="schedule_encryption_enable_action">启用加密</string>
@@ -55,7 +51,6 @@
     <string name="schedule_month_day_hint">如果当月天数较少，备份将在该月的最后一天执行。</string>
     <string name="scheduled_error_permission">读取权限已被收回</string>
     <string name="scheduled_error_password">加密密码不可用；请打开加密设置</string>
-    <string name="scheduled_error_encryption">无法加载计划备份的加密密码</string>
     <string name="notification_channel">自动备份</string>
     <string name="notification_backup_complete_title">自动备份完成</string>
     <string name="notification_backup_failed_title">自动备份需要注意</string>
@@ -77,11 +72,9 @@
     <string name="footer_display">显示</string>
     <string name="restore_note">选择短信、通话记录或两者。恢复短信可能需要将 Libre SMS Backup 设为默认短信应用；已有记录会被跳过。</string>
     <string name="footer_about">关于</string>
-    <string name="dialog_backup_password_title">保护此备份</string>
     <string name="dialog_restore_password_title">解锁备份</string>
     <string name="password_hint">密码</string>
     <string name="password_repeat_hint">重复密码</string>
-    <string name="password_message_backup">至少使用 8 个字符。密码由 Android Keystore 保护，绝不会以明文存储。</string>
     <string name="password_message_restore">输入创建此备份时使用的密码。对于未加密存档，请留空。</string>
     <string name="password_error_length">请至少使用 8 个字符</string>
     <string name="password_error_mismatch">两次输入的密码不一致</string>
@@ -92,8 +85,6 @@
     <string name="action_restore">恢复</string>
     <string name="permission_title">需要权限</string>
     <string name="permission_backup_message">Libre SMS Backup 需要读取短信和通话记录的权限才能创建备份。它绝不会将这些数据发送到任何地方。</string>
-    <string name="permission_restore_message">恢复需要读取权限来检查重复记录，以及写入权限来添加短信和通话记录。Android 可能要求此应用成为默认短信应用。</string>
-    <string name="permission_open_settings">打开应用设置</string>
     <string name="permission_denied">未授予权限。没有读取或更改任何内容。</string>
     <string name="backup_choose_content">请先选择要备份的短信或通话记录。</string>
     <string name="notice_backup_complete_title">备份完成</string>
@@ -185,15 +176,11 @@
     <string name="retention_advanced">高级</string>
     <string name="retention_need_one">请至少选择每日、每周、每月中的一项</string>
     <plurals name="backup_sets_count">
-        <item quantity="one">%1$d 个备份集</item>
         <item quantity="other">%1$d 个备份集</item>
     </plurals>
     <string name="hero_tagline">您的短信和通话始终掌握在您手中。</string>
     <string name="scope_title">备份内容</string>
     <string name="scope_subtitle">选择短信、通话或受限消息</string>
-    <string name="scope_sms_only">仅短信</string>
-    <string name="scope_calls_only">仅通话记录</string>
-    <string name="scope_both">短信和通话记录</string>
     <string name="scope_none">未选择内容</string>
     <string name="scope_dialog_title">备份内容</string>
     <string name="scope_dialog_message">选择手动备份的内容。受限消息通常是存储在 Android 电话服务提供商中的端到端加密 RCS 消息。Android 可能要求 Libre SMS Backup 成为默认短信应用才能读取这些消息。选择受限消息会关闭计划备份。</string>
@@ -229,7 +216,6 @@
     <string name="restore_summary_extended_failed">已添加 %1$d 条短信、%2$d 条通话、%3$d 条 MMS 和 %4$d 条 RCS 记录；%5$d 条无法恢复。</string>
     <string name="restore_messages_option">消息 · 找到 %1$d 条</string>
     <string name="scope_separator"> · </string>
-    <string name="restricted_messages_title">受限消息</string>
     <string name="restricted_scope_warning">警告：保存此选择会关闭计划备份，因为 Android 会限制非默认短信应用访问这些消息。</string>
     <string name="restricted_schedule_disabled_title">计划备份已关闭</string>
     <string name="restricted_schedule_disabled_message">Android 会限制非默认短信应用访问加密或受限消息，因此后台备份不可靠。计划备份已关闭。再次设置计划前，请取消选择受限消息。</string>

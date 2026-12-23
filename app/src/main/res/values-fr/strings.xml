@@ -9,11 +9,8 @@
     <string name="status_checking_restore">Vérification de la sauvegarde…</string>
     <string name="status_restoring">Restauration des éléments sélectionnés…</string>
     <string name="status_last_backup">Dernière sauvegarde %1$s</string>
-    <string name="status_last_restore">Dernière restauration %1$s</string>
     <string name="backup_now">Sauvegarder maintenant</string>
     <string name="restore_button">Restaurer depuis une sauvegarde  ›</string>
-    <string name="sms_title">Messages SMS</string>
-    <string name="calls_title">Journal des appels</string>
     <string name="scope_sms_short">SMS</string>
     <string name="scope_calls_short">Appels</string>
     <string name="scope_restricted_short">Restreints</string>
@@ -35,7 +32,6 @@
     <string name="schedule_subtitle">Quand les sauvegardes planifiées s’exécutent</string>
     <string name="retention_title">Rétention des sauvegardes</string>
     <string name="retention_subtitle">Durée de conservation des sauvegardes</string>
-    <string name="schedule_encryption_message">Activez d’abord le chiffrement et définissez son mot de passe. Les sauvegardes planifiées réutilisent ce mot de passe et ne demandent jamais de mot de passe distinct pour la planification.</string>
     <string name="schedule_off">Désactivée</string>
     <string name="schedule_attention">Nécessite votre attention</string>
     <string name="schedule_daily_at">Chaque jour à %1$s</string>
@@ -51,7 +47,6 @@
     <string name="schedule_month_day_hint">Dans les mois plus courts, la sauvegarde s\'exécute le dernier jour de ce mois.</string>
     <string name="scheduled_error_permission">l’autorisation de lecture n’est plus accordée</string>
     <string name="scheduled_error_password">mot de passe de chiffrement indisponible ; ouvrez les réglages du chiffrement</string>
-    <string name="scheduled_error_encryption">le mot de passe de chiffrement de la sauvegarde planifiée n’a pas pu être chargé</string>
     <string name="notification_channel">Sauvegardes automatiques</string>
     <string name="notification_backup_complete_title">Sauvegarde automatique terminée</string>
     <string name="notification_backup_failed_title">La sauvegarde automatique nécessite votre attention</string>
@@ -73,11 +68,9 @@
     <string name="footer_display">Affichage</string>
     <string name="restore_note">Choisissez les SMS, les journaux d’appels ou les deux. La restauration des SMS peut nécessiter que Libre SMS Backup soit l’application SMS par défaut ; les données déjà présentes sont ignorées.</string>
     <string name="footer_about">À propos</string>
-    <string name="dialog_backup_password_title">Protéger cette sauvegarde</string>
     <string name="dialog_restore_password_title">Déverrouiller la sauvegarde</string>
     <string name="password_hint">Mot de passe</string>
     <string name="password_repeat_hint">Répéter le mot de passe</string>
-    <string name="password_message_backup">Utilisez au moins 8 caractères. Le mot de passe est protégé par Android Keystore et n’est jamais stocké en clair.</string>
     <string name="password_message_restore">Saisissez le mot de passe utilisé lors de la création de cette sauvegarde. Laissez-le vide pour une archive non chiffrée.</string>
     <string name="password_error_length">Utilisez au moins 8 caractères</string>
     <string name="password_error_mismatch">Les mots de passe ne correspondent pas</string>
@@ -88,8 +81,6 @@
     <string name="action_restore">Restaurer</string>
     <string name="permission_title">Autorisations nécessaires</string>
     <string name="permission_backup_message">Libre SMS Backup a besoin d’un accès en lecture aux SMS et aux journaux d’appels pour créer une sauvegarde. Ces données ne sont jamais envoyées.</string>
-    <string name="permission_restore_message">La restauration nécessite un accès en lecture pour vérifier les doublons et un accès en écriture pour ajouter les SMS et les journaux d’appels. Android peut exiger que cette application soit l’application SMS par défaut.</string>
-    <string name="permission_open_settings">Ouvrir les paramètres de l’application</string>
     <string name="permission_denied">Autorisation refusée. Rien n’a été lu ni modifié.</string>
     <string name="backup_choose_content">Sélectionnez d’abord les SMS ou les journaux d’appels à sauvegarder.</string>
     <string name="notice_backup_complete_title">Sauvegarde terminée</string>
@@ -188,9 +179,6 @@
     <string name="hero_tagline">Vos messages et appels, gardés sous votre contrôle.</string>
     <string name="scope_title">Contenu de la sauvegarde</string>
     <string name="scope_subtitle">Choisir les SMS, appels ou messages restreints</string>
-    <string name="scope_sms_only">SMS uniquement</string>
-    <string name="scope_calls_only">Journaux d’appels uniquement</string>
-    <string name="scope_both">SMS et journaux d’appels</string>
     <string name="scope_none">Rien de sélectionné</string>
     <string name="scope_dialog_title">Contenu de la sauvegarde</string>
     <string name="scope_dialog_message">Choisissez le contenu des sauvegardes manuelles. Les messages restreints sont généralement des messages RCS chiffrés de bout en bout stockés dans le fournisseur de téléphonie Android. Android peut exiger que Libre SMS Backup soit l’application SMS par défaut pour les lire. Les sélectionner désactive les sauvegardes planifiées.</string>
@@ -226,7 +214,6 @@
     <string name="restore_summary_extended_failed">%1$d SMS, %2$d appels, %3$d MMS et %4$d enregistrements RCS ajoutés ; %5$d impossibles à restaurer.</string>
     <string name="restore_messages_option">Messages · %1$d trouvés</string>
     <string name="scope_separator"> · </string>
-    <string name="restricted_messages_title">Messages restreints</string>
     <string name="restricted_scope_warning">Attention : enregistrer cette sélection désactive les sauvegardes planifiées, car Android limite ces messages pour les applications SMS qui ne sont pas par défaut.</string>
     <string name="restricted_schedule_disabled_title">Sauvegardes planifiées désactivées</string>
     <string name="restricted_schedule_disabled_message">Android limite les messages chiffrés ou restreints pour les applications SMS qui ne sont pas par défaut ; ils ne sont donc pas fiables en arrière-plan. Les sauvegardes planifiées ont été désactivées. Désactivez les messages restreints avant de planifier à nouveau.</string>

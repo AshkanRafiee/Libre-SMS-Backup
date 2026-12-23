@@ -9,11 +9,8 @@
     <string name="status_checking_restore">Yedekleme denetleniyor…</string>
     <string name="status_restoring">Seçilen kayıtlar geri yükleniyor…</string>
     <string name="status_last_backup">Son yedekleme %1$s</string>
-    <string name="status_last_restore">Son geri yükleme %1$s</string>
     <string name="backup_now">Şimdi yedekle</string>
     <string name="restore_button">Yedekten geri yükle</string>
-    <string name="sms_title">SMS mesajları</string>
-    <string name="calls_title">Arama kayıtları</string>
     <string name="scope_sms_short">SMS</string>
     <string name="scope_calls_short">Aramalar</string>
     <string name="scope_restricted_short">Kısıtlı</string>
@@ -35,7 +32,6 @@
     <string name="schedule_subtitle">Zamanlanmış yedeklemelerin çalışacağı zaman</string>
     <string name="retention_title">Yedekleme saklama</string>
     <string name="retention_subtitle">Yedekleme kümelerinin saklanma süresi</string>
-    <string name="schedule_encryption_message">Önce Şifreleme’yi etkinleştirin ve parolasını belirleyin. Zamanlanmış yedeklemeler bu parolayı kullanır ve ayrı bir zamanlama parolası sormaz.</string>
     <string name="schedule_encryption_optional_title">Zamanlanmış yedeklemelerde şifreleme kullanılsın mı?</string>
     <string name="schedule_encryption_optional_message">Şifreleme isteğe bağlıdır. Gelecekteki zamanlanmış arşivleri parolayla korumak için Şifrelemeyi etkinleştirin veya şifrelemeden devam edin. Bunu daha sonra değiştirebilirsiniz; zamanlanmış yedeklemeler her zaman geçerli Şifreleme ayarını kullanır.</string>
     <string name="schedule_encryption_enable_action">Şifrelemeyi etkinleştir</string>
@@ -55,7 +51,6 @@
     <string name="schedule_month_day_hint">Daha kısa süren aylarda, yedekleme o ayın son gününde çalışır.</string>
     <string name="scheduled_error_permission">okuma izni artık verilmemiş</string>
     <string name="scheduled_error_password">şifreleme parolası kullanılamıyor; Şifreleme ayarlarını açın</string>
-    <string name="scheduled_error_encryption">zamanlanmış yedeklemenin şifreleme parolası yüklenemedi</string>
     <string name="notification_channel">Otomatik yedeklemeler</string>
     <string name="notification_backup_complete_title">Otomatik yedekleme tamamlandı</string>
     <string name="notification_backup_failed_title">Otomatik yedekleme için dikkat gerekiyor</string>
@@ -77,11 +72,9 @@
     <string name="footer_display">Görünüm</string>
     <string name="restore_note">SMS mesajlarını, arama kayıtlarını veya ikisini seçin. SMS’leri geri yüklemek için Libre SMS Backup’ın varsayılan SMS uygulaması olması gerekebilir; mevcut kayıtlar atlanır.</string>
     <string name="footer_about">Hakkında</string>
-    <string name="dialog_backup_password_title">Bu yedeklemeyi koru</string>
     <string name="dialog_restore_password_title">Yedeklemenin kilidini aç</string>
     <string name="password_hint">Parola</string>
     <string name="password_repeat_hint">Parolayı tekrar gir</string>
-    <string name="password_message_backup">En az 8 karakter kullanın. Parola Android Keystore tarafından sarılır ve düz metin olarak hiçbir zaman saklanmaz.</string>
     <string name="password_message_restore">Bu yedekleme oluşturulurken kullanılan parolayı girin. Şifrelenmemiş arşiv için boş bırakın.</string>
     <string name="password_error_length">En az 8 karakter kullan</string>
     <string name="password_error_mismatch">Parolalar eşleşmiyor</string>
@@ -92,8 +85,6 @@
     <string name="action_restore">Geri yükle</string>
     <string name="permission_title">İzinler gerekli</string>
     <string name="permission_backup_message">Libre SMS Backup uygulamasının yedekleme oluşturmak için SMS ve arama kayıtlarına okuma erişimi gerekir. Bu verileri hiçbir yere göndermez.</string>
-    <string name="permission_restore_message">Geri yükleme, yinelenen kayıtları denetlemek için okuma erişimi ve SMS ile arama kayıtlarını eklemek için yazma erişimi gerektirir. Android bu uygulamanın varsayılan SMS uygulaması olmasını gerektirebilir.</string>
-    <string name="permission_open_settings">Uygulama ayarlarını aç</string>
     <string name="permission_denied">İzin verilmedi. Hiçbir şey okunmadı veya değiştirilmedi.</string>
     <string name="backup_choose_content">Önce yedeklenecek SMS mesajlarını veya arama kayıtlarını seçin.</string>
     <string name="notice_backup_complete_title">Yedekleme tamamlandı</string>
@@ -192,9 +183,6 @@
     <string name="hero_tagline">Mesajlarınız ve aramalarınız sizin kontrolünüzde.</string>
     <string name="scope_title">Yedekleme içeriği</string>
     <string name="scope_subtitle">SMS, arama veya kısıtlı mesajları seçin</string>
-    <string name="scope_sms_only">Yalnızca SMS</string>
-    <string name="scope_calls_only">Yalnızca arama kayıtları</string>
-    <string name="scope_both">SMS ve arama kayıtları</string>
     <string name="scope_none">Hiçbiri seçilmedi</string>
     <string name="scope_dialog_title">Yedekleme içeriği</string>
     <string name="scope_dialog_message">Manuel yedeklerin içeriğini seçin. Kısıtlı mesajlar genellikle Android telefon sağlayıcısında depolanan uçtan uca şifreli RCS mesajlarıdır. Android bunları okumak için Libre SMS Backup uygulamasının varsayılan SMS uygulaması olmasını gerektirebilir. Kısıtlı mesajları seçmek zamanlanmış yedeklemeleri kapatır.</string>
@@ -230,7 +218,6 @@
     <string name="restore_summary_extended_failed">%1$d SMS, %2$d arama, %3$d MMS ve %4$d RCS kaydı eklendi; %5$d kayıt geri yüklenemedi.</string>
     <string name="restore_messages_option">Mesajlar · %1$d bulundu</string>
     <string name="scope_separator"> · </string>
-    <string name="restricted_messages_title">Kısıtlı mesajlar</string>
     <string name="restricted_scope_warning">Uyarı: Bu seçimi kaydetmek, Android bu mesajları varsayılan SMS uygulaması olmayan uygulamalar için kısıtladığından zamanlanmış yedeklemeleri kapatır.</string>
     <string name="restricted_schedule_disabled_title">Zamanlanmış yedeklemeler kapatıldı</string>
     <string name="restricted_schedule_disabled_message">Android, şifreli veya kısıtlı mesajları varsayılan SMS uygulaması olmayan uygulamalar için sınırlar; bu nedenle arka planda güvenilir değildir. Zamanlanmış yedeklemeler kapatıldı. Yeniden zamanlamadan önce Kısıtlı mesajlar seçimini kaldırın.</string>

@@ -12,12 +12,9 @@
     <string name="status_scheduled_backup">Scheduled backup</string>
     <string name="status_checking_restore">Checking backup before restore…</string>
     <string name="status_restoring">Restoring selected records…</string>
-    <string name="status_last_restore">Last restore %1$s</string>
     <string name="backup_now">Back up now</string>
     <string name="hero_tagline">Your messages and calls, kept in your hands.</string>
     <string name="restore_button">Restore from backup</string>
-    <string name="sms_title">SMS messages</string>
-    <string name="calls_title">Call logs</string>
     <string name="scope_sms_short">SMS</string>
     <string name="scope_calls_short">Calls</string>
     <string name="scope_restricted_short">Restricted</string>
@@ -48,11 +45,7 @@
     <string name="scope_separator"> · </string>
     <string name="scope_sms_subtitle">Includes SMS, plus available MMS and RCS records. Restricted messages need the separate option.</string>
     <string name="scope_calls_subtitle">Includes your phone call history.</string>
-    <string name="scope_sms_only">SMS only</string>
-    <string name="scope_calls_only">Calls only</string>
-    <string name="scope_both">SMS + calls</string>
     <string name="scope_none">Nothing selected</string>
-    <string name="restricted_messages_title">Restricted messages</string>
     <string name="restricted_messages_subtitle">Adds hidden messages to the SMS backup; usually end-to-end encrypted RCS messages hidden by Android from non-default SMS apps.</string>
     <string name="schedule_scope_message">Choose at least one type of record before scheduling automatic backups.</string>
     <string name="scope_dialog_title">Backup content</string>
@@ -62,7 +55,6 @@
     <string name="restricted_schedule_disabled_message">Android restricts encrypted or otherwise restricted messages for non-default SMS apps, so they are not reliable in background backups. Scheduled backups were turned off. Disable Restricted messages in Backup content before scheduling again.</string>
     <string name="restricted_schedule_restored_title">Scheduled backup restored</string>
     <string name="restricted_schedule_restored_message">Your previous schedule settings were restored now that Restricted messages is disabled.</string>
-    <string name="schedule_encryption_message">Enable Encryption and set its password first. Scheduled backups reuse that password and never ask for a separate schedule password.</string>
     <string name="schedule_encryption_optional_title">Use encryption for scheduled backups?</string>
     <string name="schedule_encryption_optional_message">Encryption is optional. Choose Enable encryption to protect future scheduled archives with a password, or continue without it. You can change this later; scheduled backups always use the current Encryption setting.</string>
     <string name="schedule_encryption_enable_action">Enable encryption</string>
@@ -84,7 +76,6 @@
     <string name="scheduled_error_sms_restricted">Android restricts encrypted or otherwise restricted messages for non-default SMS apps</string>
     <string name="scheduled_error_restricted_messages">scheduled backups cannot include restricted messages unless this app has special Android access</string>
     <string name="scheduled_error_password">encryption password is unavailable; open Encryption settings</string>
-    <string name="scheduled_error_encryption">automatic backups could not load the encryption password</string>
     <string name="scheduled_error_scope">automatic backups need at least one selected type of record</string>
     <string name="notification_channel">Automatic backups</string>
     <string name="notification_backup_complete_title">Automatic backup complete</string>
@@ -109,11 +100,9 @@
     <string name="footer_display">Display</string>
     <string name="restore_note">Choose SMS messages, call logs, or both. Restoring SMS may require Libre SMS Backup to be your default SMS app; existing records are skipped.</string>
     <string name="footer_about">About</string>
-    <string name="dialog_backup_password_title">Protect this backup</string>
     <string name="dialog_restore_password_title">Unlock backup</string>
     <string name="password_hint">Password</string>
     <string name="password_repeat_hint">Repeat password</string>
-    <string name="password_message_backup">Use at least 8 characters. The password is wrapped by Android Keystore and never stored as plain text.</string>
     <string name="password_message_restore">Enter the password used when this backup was created. Leave it empty for an unencrypted archive.</string>
     <string name="password_error_length">Use at least 8 characters</string>
     <string name="password_error_mismatch">Passwords do not match</string>
@@ -125,8 +114,6 @@
     <string name="action_restore">Restore</string>
     <string name="permission_title">Permissions needed</string>
     <string name="permission_backup_message">Libre SMS Backup needs read access to SMS and call logs to make a backup. It never sends this data anywhere.</string>
-    <string name="permission_restore_message">Restoring needs read access to check for duplicates and write access to add SMS and call records. Android may require this app to be the default SMS app.</string>
-    <string name="permission_open_settings">Open app settings</string>
     <string name="permission_denied">Permission was not granted. Nothing was read or changed.</string>
     <string name="error_sms_restricted">Android restricts encrypted or otherwise restricted messages for non-default SMS apps. Make this app the default SMS app temporarily to include them.</string>
     <string name="backup_choose_content">Select SMS messages or call logs to include first.</string>

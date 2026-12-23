@@ -9,11 +9,8 @@
     <string name="status_checking_restore">Backup wird geprüft…</string>
     <string name="status_restoring">Ausgewählte Einträge werden wiederhergestellt…</string>
     <string name="status_last_backup">Letzte Sicherung %1$s</string>
-    <string name="status_last_restore">Letzte Wiederherstellung %1$s</string>
     <string name="backup_now">Jetzt sichern</string>
     <string name="restore_button">Aus Backup wiederherstellen  ›</string>
-    <string name="sms_title">SMS-Nachrichten</string>
-    <string name="calls_title">Anrufliste</string>
     <string name="scope_sms_short">SMS</string>
     <string name="scope_calls_short">Anrufe</string>
     <string name="scope_restricted_short">Eingeschränkt</string>
@@ -35,7 +32,6 @@
     <string name="schedule_subtitle">Wann geplante Backups ausgeführt werden</string>
     <string name="retention_title">Backup-Aufbewahrung</string>
     <string name="retention_subtitle">Wie lange Backup-Sätze behalten werden</string>
-    <string name="schedule_encryption_message">Aktiviere zuerst die Verschlüsselung und lege ihr Passwort fest. Geplante Backups verwenden dieses Passwort und fragen nie nach einem separaten Zeitplanpasswort.</string>
     <string name="schedule_off">Aus</string>
     <string name="schedule_attention">Erfordert Aufmerksamkeit</string>
     <string name="schedule_daily_at">Täglich um %1$s</string>
@@ -51,7 +47,6 @@
     <string name="schedule_month_day_hint">In kürzeren Monaten läuft die Sicherung am letzten Tag dieses Monats.</string>
     <string name="scheduled_error_permission">Leseberechtigung wurde entzogen</string>
     <string name="scheduled_error_password">Verschlüsselungspasswort nicht verfügbar; Verschlüsselungseinstellungen öffnen</string>
-    <string name="scheduled_error_encryption">Das Verschlüsselungspasswort für das geplante Backup konnte nicht geladen werden.</string>
     <string name="notification_channel">Automatische Backups</string>
     <string name="notification_backup_complete_title">Automatisches Backup abgeschlossen</string>
     <string name="notification_backup_failed_title">Automatisches Backup erfordert Aufmerksamkeit</string>
@@ -73,11 +68,9 @@
     <string name="footer_display">Anzeige</string>
     <string name="restore_note">Wählen Sie SMS, Anruflisten oder beides. Für die SMS-Wiederherstellung muss Libre SMS Backup möglicherweise die Standard-SMS-App sein; vorhandene Einträge werden übersprungen.</string>
     <string name="footer_about">Info</string>
-    <string name="dialog_backup_password_title">Dieses Backup schützen</string>
     <string name="dialog_restore_password_title">Backup entsperren</string>
     <string name="password_hint">Passwort</string>
     <string name="password_repeat_hint">Passwort wiederholen</string>
-    <string name="password_message_backup">Verwende mindestens 8 Zeichen. Das Passwort wird durch Android Keystore geschützt und niemals im Klartext gespeichert.</string>
     <string name="password_message_restore">Gib das beim Erstellen dieses Backups verwendete Passwort ein. Lass es für ein unverschlüsseltes Archiv leer.</string>
     <string name="password_error_length">Verwende mindestens 8 Zeichen</string>
     <string name="password_error_mismatch">Die Passwörter stimmen nicht überein</string>
@@ -88,8 +81,6 @@
     <string name="action_restore">Wiederherstellen</string>
     <string name="permission_title">Berechtigungen erforderlich</string>
     <string name="permission_backup_message">Libre SMS Backup benötigt Lesezugriff auf SMS und Anruflisten, um ein Backup zu erstellen. Diese Daten werden niemals weitergegeben.</string>
-    <string name="permission_restore_message">Für die Wiederherstellung sind Lesezugriff zur Prüfung auf Duplikate und Schreibzugriff zum Hinzufügen von SMS und Anruflisten erforderlich. Android kann verlangen, dass diese App die Standard-SMS-App ist.</string>
-    <string name="permission_open_settings">App-Einstellungen öffnen</string>
     <string name="permission_denied">Berechtigung nicht erteilt. Nichts wurde gelesen oder geändert.</string>
     <string name="backup_choose_content">Wählen Sie zuerst SMS-Nachrichten oder Anruflisten aus.</string>
     <string name="notice_backup_complete_title">Sicherung abgeschlossen</string>
@@ -188,9 +179,6 @@
     <string name="hero_tagline">Ihre Nachrichten und Anrufe bleiben in Ihrer Hand.</string>
     <string name="scope_title">Backup-Inhalt</string>
     <string name="scope_subtitle">SMS, Anrufe oder eingeschränkte Nachrichten auswählen</string>
-    <string name="scope_sms_only">Nur SMS</string>
-    <string name="scope_calls_only">Nur Anruflisten</string>
-    <string name="scope_both">SMS und Anruflisten</string>
     <string name="scope_none">Nichts ausgewählt</string>
     <string name="scope_dialog_title">Backup-Inhalt</string>
     <string name="scope_dialog_message">Wähle den Inhalt manueller Backups. Eingeschränkte Nachrichten sind meist Ende-zu-Ende-verschlüsselte RCS-Nachrichten im Android-Telefonieanbieter. Android kann Libre SMS Backup als Standard-SMS-App verlangen, um sie zu lesen. Ihre Auswahl deaktiviert geplante Backups.</string>
@@ -226,7 +214,6 @@
     <string name="restore_summary_extended_failed">%1$d SMS, %2$d Anruflisten, %3$d MMS und %4$d RCS hinzugefügt; %5$d konnten nicht wiederhergestellt werden.</string>
     <string name="restore_messages_option">Nachrichten · %1$d gefunden</string>
     <string name="scope_separator"> · </string>
-    <string name="restricted_messages_title">Eingeschränkte Nachrichten</string>
     <string name="restricted_scope_warning">Warnung: Beim Speichern dieser Auswahl werden geplante Backups deaktiviert, weil Android diese Nachrichten für Apps einschränkt, die nicht die Standard-SMS-App sind.</string>
     <string name="restricted_schedule_disabled_title">Geplante Backups deaktiviert</string>
     <string name="restricted_schedule_disabled_message">Android schränkt verschlüsselte oder eingeschränkte Nachrichten für Apps ein, die nicht die Standard-SMS-App sind. Daher sind sie im Hintergrund nicht zuverlässig. Geplante Backups wurden deaktiviert. Deaktiviere eingeschränkte Nachrichten, bevor du erneut planst.</string>

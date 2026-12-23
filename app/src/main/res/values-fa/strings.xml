@@ -9,11 +9,8 @@
     <string name="status_checking_restore">در حال بررسی پشتیبان…</string>
     <string name="status_restoring">در حال بازگردانی موارد انتخاب‌شده…</string>
     <string name="status_last_backup">آخرین پشتیبان %1$s</string>
-    <string name="status_last_restore">آخرین بازگردانی %1$s</string>
     <string name="backup_now">هم‌اکنون پشتیبان‌گیری کن</string>
     <string name="restore_button">بازگردانی از پشتیبان</string>
-    <string name="sms_title">پیامک‌ها</string>
-    <string name="calls_title">گزارش تماس‌ها</string>
     <string name="scope_sms_short">پیامک</string>
     <string name="scope_calls_short">تماس</string>
     <string name="scope_restricted_short">محدود</string>
@@ -35,7 +32,6 @@
     <string name="schedule_subtitle">زمان اجرای پشتیبان‌گیری‌های زمان‌بندی‌شده</string>
     <string name="retention_title">نگه‌داری پشتیبان‌ها</string>
     <string name="retention_subtitle">مدت نگه‌داری مجموعه‌های پشتیبان</string>
-    <string name="schedule_encryption_message">ابتدا رمزگذاری را فعال کنید و رمز آن را تعیین کنید. پشتیبان‌های زمان‌بندی‌شده از همان رمز استفاده می‌کنند و هرگز رمز جداگانه‌ای برای زمان‌بندی نمی‌پرسند.</string>
     <string name="schedule_off">خاموش</string>
     <string name="schedule_attention">نیازمند توجه</string>
     <string name="schedule_daily_at">هر روز ساعت %1$s</string>
@@ -51,7 +47,6 @@
     <string name="schedule_month_day_hint">در ماه‌های کوتاه‌تر، پشتیبان‌گیری در آخرین روز آن ماه انجام می‌شود.</string>
     <string name="scheduled_error_permission">مجوز خواندن دیگر داده نشده است</string>
     <string name="scheduled_error_password">رمز عبور رمزگذاری در دسترس نیست؛ تنظیمات رمزگذاری را باز کنید</string>
-    <string name="scheduled_error_encryption">بارگذاری رمز عبور رمزگذاری برای پشتیبان زمان‌بندی‌شده ممکن نبود</string>
     <string name="notification_channel">پشتیبان‌گیری‌های خودکار</string>
     <string name="notification_backup_complete_title">پشتیبان‌گیری خودکار کامل شد</string>
     <string name="notification_backup_failed_title">پشتیبان‌گیری خودکار به توجه نیاز دارد</string>
@@ -73,11 +68,9 @@
     <string name="footer_display">نمایش</string>
     <string name="restore_note">پیامک‌ها، گزارش تماس‌ها یا هر دو را انتخاب کنید. بازیابی پیامک‌ها ممکن است به پیش‌فرض بودن برنامهٔ Libre SMS Backup نیاز داشته باشد؛ سوابق موجود رد می‌شوند.</string>
     <string name="footer_about">درباره</string>
-    <string name="dialog_backup_password_title">محافظت از این پشتیبان</string>
     <string name="dialog_restore_password_title">باز کردن قفل پشتیبان</string>
     <string name="password_hint">رمز عبور</string>
     <string name="password_repeat_hint">تکرار رمز عبور</string>
-    <string name="password_message_backup">حداقل از ۸ نویسه استفاده کنید. رمز عبور با Android Keystore محافظت می‌شود و به‌صورت متن ساده ذخیره نمی‌شود.</string>
     <string name="password_message_restore">رمز عبوری را که هنگام ایجاد این پشتیبان استفاده شد وارد کنید. برای بایگانی بدون رمزگذاری، آن را خالی بگذارید.</string>
     <string name="password_error_length">حداقل از ۸ نویسه استفاده کنید</string>
     <string name="password_error_mismatch">رمزهای عبور مطابقت ندارند</string>
@@ -88,8 +81,6 @@
     <string name="action_restore">بازگردانی</string>
     <string name="permission_title">مجوزهای لازم</string>
     <string name="permission_backup_message">برای پشتیبان‌گیری، برنامهٔ Libre SMS Backup به دسترسی خواندن پیامک‌ها و گزارش تماس‌ها نیاز دارد. این داده‌ها را هرگز به جایی ارسال نمی‌کند.</string>
-    <string name="permission_restore_message">بازگردانی برای بررسی موارد تکراری به دسترسی خواندن و برای افزودن پیامک‌ها و سوابق تماس به دسترسی نوشتن نیاز دارد. ممکن است Android بخواهد این برنامه برنامهٔ پیش‌فرض پیامک باشد.</string>
-    <string name="permission_open_settings">باز کردن تنظیمات برنامه</string>
     <string name="permission_denied">مجوز داده نشد. چیزی خوانده یا تغییر داده نشد.</string>
     <string name="backup_choose_content">ابتدا پیامک‌ها یا گزارش تماس‌ها را برای پشتیبان‌گیری انتخاب کنید.</string>
     <string name="notice_backup_complete_title">پشتیبان‌گیری کامل شد</string>
@@ -188,9 +179,6 @@
     <string name="hero_tagline">پیامک‌ها و تماس‌های شما، در اختیار شما.</string>
     <string name="scope_title">محتوای پشتیبان</string>
     <string name="scope_subtitle">پیامک، تماس یا پیام‌های محدودشده را انتخاب کنید</string>
-    <string name="scope_sms_only">فقط پیامک‌ها</string>
-    <string name="scope_calls_only">فقط گزارش تماس‌ها</string>
-    <string name="scope_both">پیامک‌ها و گزارش تماس‌ها</string>
     <string name="scope_none">چیزی انتخاب نشده</string>
     <string name="scope_dialog_title">محتوای پشتیبان</string>
     <string name="scope_dialog_message">محتوای پشتیبان دستی را انتخاب کنید. پیام‌های محدودشده معمولاً پیام‌های RCS سرتاسری رمزگذاری‌شده در ارائه‌دهنده تلفنی Android هستند. برای خواندن آن‌ها ممکن است Libre SMS Backup باید برنامه پیش‌فرض پیامک باشد. انتخاب پیام‌های محدودشده پشتیبان‌گیری زمان‌بندی‌شده را خاموش می‌کند.</string>
@@ -226,7 +214,6 @@
     <string name="restore_summary_extended_failed">%1$d پیامک، %2$d تماس، %3$d MMS و %4$d سابقه RCS اضافه شد؛ %5$d مورد قابل بازگردانی نبود.</string>
     <string name="restore_messages_option">پیام‌ها · %1$d مورد</string>
     <string name="scope_separator"> · </string>
-    <string name="restricted_messages_title">پیام‌های محدودشده</string>
     <string name="restricted_scope_warning">هشدار: ذخیره این انتخاب پشتیبان‌گیری‌های زمان‌بندی‌شده را خاموش می‌کند، چون Android این پیام‌ها را برای برنامه‌های غیردیفالت پیامک محدود می‌کند.</string>
     <string name="restricted_schedule_disabled_title">پشتیبان‌های زمان‌بندی‌شده خاموش شدند</string>
     <string name="restricted_schedule_disabled_message">در Android، پیام‌های رمزگذاری‌شده یا محدودشده برای برنامه‌های غیردیفالت پیامک محدود هستند، بنابراین این پیام‌ها برای پشتیبان‌گیری در پس‌زمینه قابل اعتماد نیستند. پشتیبان‌های زمان‌بندی‌شده خاموش شدند. پیش از زمان‌بندی دوباره، پیام‌های محدودشده را غیرفعال کنید.</string>

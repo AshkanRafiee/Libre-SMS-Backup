@@ -9,11 +9,8 @@
     <string name="status_checking_restore">جارٍ فحص النسخة الاحتياطية…</string>
     <string name="status_restoring">جارٍ استعادة السجلات المحددة…</string>
     <string name="status_last_backup">آخر نسخة احتياطية %1$s</string>
-    <string name="status_last_restore">آخر استعادة %1$s</string>
     <string name="backup_now">نسخ احتياطي الآن</string>
     <string name="restore_button">استعادة من نسخة احتياطية</string>
-    <string name="sms_title">رسائل SMS</string>
-    <string name="calls_title">سجل المكالمات</string>
     <string name="scope_sms_short">SMS</string>
     <string name="scope_calls_short">مكالمات</string>
     <string name="scope_restricted_short">مقيّدة</string>
@@ -35,7 +32,6 @@
     <string name="schedule_subtitle">متى تعمل النسخ الاحتياطية المجدولة</string>
     <string name="retention_title">الاحتفاظ بالنسخ</string>
     <string name="retention_subtitle">مدة الاحتفاظ بمجموعات النسخ</string>
-    <string name="schedule_encryption_message">فعّل التشفير وعيّن كلمة مروره أولًا. تستخدم النسخ المجدولة كلمة المرور نفسها ولا تطلب كلمة مرور منفصلة للجدولة.</string>
     <string name="schedule_off">إيقاف</string>
     <string name="schedule_attention">يتطلب الانتباه</string>
     <string name="schedule_daily_at">يوميًا في %1$s</string>
@@ -51,7 +47,6 @@
     <string name="schedule_month_day_hint">في الأشهر الأقصر، يتم تشغيل النسخة الاحتياطية في آخر يوم من ذلك الشهر.</string>
     <string name="scheduled_error_permission">لم يعد إذن القراءة ممنوحًا</string>
     <string name="scheduled_error_password">كلمة مرور التشفير غير متاحة؛ افتح إعدادات التشفير</string>
-    <string name="scheduled_error_encryption">تعذّر تحميل كلمة مرور التشفير للنسخة المجدولة</string>
     <string name="notification_channel">النسخ الاحتياطية التلقائية</string>
     <string name="notification_backup_complete_title">اكتملت النسخة الاحتياطية التلقائية</string>
     <string name="notification_backup_failed_title">النسخة الاحتياطية التلقائية تتطلب الانتباه</string>
@@ -73,11 +68,9 @@
     <string name="footer_display">العرض</string>
     <string name="restore_note">اختر رسائل SMS أو سجلات المكالمات أو كليهما. قد يتطلب استرداد الرسائل أن يكون Libre SMS Backup تطبيق الرسائل الافتراضي؛ وسيتم تخطي السجلات الموجودة.</string>
     <string name="footer_about">حول التطبيق</string>
-    <string name="dialog_backup_password_title">حماية هذه النسخة الاحتياطية</string>
     <string name="dialog_restore_password_title">إلغاء قفل النسخة الاحتياطية</string>
     <string name="password_hint">كلمة المرور</string>
     <string name="password_repeat_hint">إعادة إدخال كلمة المرور</string>
-    <string name="password_message_backup">استخدم 8 أحرف على الأقل. تحمي كلمة المرور بواسطة Android Keystore ولا تُخزّن كنص عادي.</string>
     <string name="password_message_restore">أدخل كلمة المرور المستخدمة عند إنشاء هذه النسخة الاحتياطية. اتركها فارغة للأرشيف غير المشفّر.</string>
     <string name="password_error_length">استخدم 8 أحرف على الأقل</string>
     <string name="password_error_mismatch">كلمتا المرور غير متطابقتين</string>
@@ -88,8 +81,6 @@
     <string name="action_restore">استعادة</string>
     <string name="permission_title">الأذونات مطلوبة</string>
     <string name="permission_backup_message">يحتاج Libre SMS Backup إلى إذن قراءة رسائل SMS وسجلات المكالمات لإنشاء نسخة احتياطية. ولا يرسل هذه البيانات إلى أي مكان.</string>
-    <string name="permission_restore_message">تتطلب الاستعادة إذن القراءة للتحقق من التكرارات وإذن الكتابة لإضافة رسائل SMS وسجلات المكالمات. قد يتطلب Android أن يكون هذا التطبيق تطبيق الرسائل الافتراضي.</string>
-    <string name="permission_open_settings">فتح إعدادات التطبيق</string>
     <string name="permission_denied">لم يُمنح الإذن. لم تتم قراءة أو تغيير أي شيء.</string>
     <string name="backup_choose_content">اختر أولًا رسائل SMS أو سجلات المكالمات لنسخها.</string>
     <string name="notice_backup_complete_title">اكتملت النسخة الاحتياطية</string>
@@ -196,9 +187,6 @@
     <string name="hero_tagline">رسائلك ومكالماتك تبقى تحت سيطرتك.</string>
     <string name="scope_title">محتوى النسخة الاحتياطية</string>
     <string name="scope_subtitle">اختر الرسائل أو المكالمات أو الرسائل المقيّدة</string>
-    <string name="scope_sms_only">الرسائل فقط</string>
-    <string name="scope_calls_only">سجلات المكالمات فقط</string>
-    <string name="scope_both">الرسائل وسجلات المكالمات</string>
     <string name="scope_none">لم يتم اختيار شيء</string>
     <string name="scope_dialog_title">محتوى النسخة الاحتياطية</string>
     <string name="scope_dialog_message">اختر محتوى النسخ اليدوية. الرسائل المقيّدة هي عادةً رسائل RCS مشفّرة من الطرف إلى الطرف ومخزّنة في موفر الاتصالات في Android. قد يتطلب Android أن يكون Libre SMS Backup تطبيق الرسائل الافتراضي لقراءتها. يؤدي اختيار الرسائل المقيّدة إلى إيقاف النسخ المجدولة.</string>
@@ -234,7 +222,6 @@
     <string name="restore_summary_extended_failed">تمت إضافة %1$d من رسائل SMS و%2$d من المكالمات و%3$d من رسائل MMS و%4$d من سجلات RCS؛ تعذّرت استعادة %5$d.</string>
     <string name="restore_messages_option">الرسائل · %1$d موجودة</string>
     <string name="scope_separator"> · </string>
-    <string name="restricted_messages_title">الرسائل المقيّدة</string>
     <string name="restricted_scope_warning">تحذير: يؤدي حفظ هذا الاختيار إلى إيقاف النسخ المجدولة لأن Android يقيّد هذه الرسائل للتطبيقات التي ليست تطبيق الرسائل الافتراضي.</string>
     <string name="restricted_schedule_disabled_title">أُوقفت النسخ المجدولة</string>
     <string name="restricted_schedule_disabled_message">يقيّد Android الرسائل المشفّرة أو المقيّدة للتطبيقات التي ليست تطبيق الرسائل الافتراضي، لذلك لا يمكن الاعتماد عليها في النسخ الخلفية. أُوقفت النسخ المجدولة. عطّل الرسائل المقيّدة قبل الجدولة مجددًا.</string>
