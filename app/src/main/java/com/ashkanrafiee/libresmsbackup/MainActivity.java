@@ -383,7 +383,7 @@ public class MainActivity extends Activity {
 
     private TextView text(String value, float size, int textColor) {
         TextView view = new TextView(this); view.setText(value); view.setTextSize(size); view.setTextColor(textColor);
-        if (Build.VERSION.SDK_INT >= 17) view.setTextDirection(View.TEXT_DIRECTION_LOCALE);
+        view.setTextDirection(View.TEXT_DIRECTION_LOCALE);
         return view;
     }
 
@@ -392,10 +392,8 @@ public class MainActivity extends Activity {
     }
 
     private void applyLocaleDirection(View view) {
-        if (Build.VERSION.SDK_INT >= 17) {
-            view.setLayoutDirection(isRtl() ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
-            view.setTextDirection(View.TEXT_DIRECTION_LOCALE);
-        }
+        view.setLayoutDirection(isRtl() ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
+        view.setTextDirection(View.TEXT_DIRECTION_LOCALE);
     }
 
     private void setStatus(String headline, String detail) {
@@ -411,13 +409,13 @@ public class MainActivity extends Activity {
     private CheckBox checkbox(String label, boolean checked, int tint) {
         CheckBox box = new CheckBox(this);
         box.setText(label); box.setTextSize(13); box.setTextColor(color(R.color.text_primary)); box.setChecked(checked);
-        if (android.os.Build.VERSION.SDK_INT >= 21) box.setButtonTintList(android.content.res.ColorStateList.valueOf(tint));
+        box.setButtonTintList(ColorStateList.valueOf(tint));
         return box;
     }
 
     private Button button(String value, boolean primary) {
         Button button = new Button(this); button.setText(value); button.setTextSize(14); button.setAllCaps(false);
-        if (Build.VERSION.SDK_INT >= 17) button.setTextDirection(View.TEXT_DIRECTION_LOCALE);
+        button.setTextDirection(View.TEXT_DIRECTION_LOCALE);
         // Keep the primary label readable on both palettes; some DeviceDefault dark themes
         // otherwise apply their own disabled/contrast ColorStateList to a custom background.
         button.setTextColor(primary ? android.graphics.Color.rgb(10, 14, 24) : color(R.color.button_text));
@@ -1239,7 +1237,6 @@ public class MainActivity extends Activity {
     }
 
     private boolean batteryOptimizationActive() {
-        if (Build.VERSION.SDK_INT < 23) return false;
         android.os.PowerManager power = (android.os.PowerManager) getSystemService(Context.POWER_SERVICE);
         return power != null && !power.isIgnoringBatteryOptimizations(getPackageName());
     }
@@ -1252,7 +1249,7 @@ public class MainActivity extends Activity {
     }
 
     private void openBatterySettings() {
-        if (Build.VERSION.SDK_INT < 23 || !batteryOptimizationActive()) return;
+        if (!batteryOptimizationActive()) return;
         try {
             startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
                     Uri.parse("package:" + getPackageName())));
@@ -1479,10 +1476,8 @@ public class MainActivity extends Activity {
         calls.setOnCheckedChangeListener((button, checked) -> session.calls = checked);
         sms.setContentDescription(smsLabel);
         calls.setContentDescription(callsLabel);
-        if (android.os.Build.VERSION.SDK_INT >= 21) {
-            sms.setButtonTintList(android.content.res.ColorStateList.valueOf(color(R.color.sms_blue)));
-            calls.setButtonTintList(android.content.res.ColorStateList.valueOf(color(R.color.call_orange)));
-        }
+        sms.setButtonTintList(ColorStateList.valueOf(color(R.color.sms_blue)));
+        calls.setButtonTintList(ColorStateList.valueOf(color(R.color.call_orange)));
         sms.setEnabled(messageCount > 0);
         calls.setEnabled(callsCount > 0);
         LinearLayout smsRow = restoreOptionRow(sms, smsLabel);

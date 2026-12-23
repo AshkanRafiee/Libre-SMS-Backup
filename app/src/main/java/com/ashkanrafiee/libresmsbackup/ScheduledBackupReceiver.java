@@ -196,8 +196,7 @@ public final class ScheduledBackupReceiver extends BroadcastReceiver {
         createChannel(context, manager);
         if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return;
         Intent settings = notificationIntent(context).putExtra(EXTRA_NOTIFICATION_ACTION, ACTION_EXACT_ALARM);
-        android.app.Notification.Builder builder = Build.VERSION.SDK_INT >= 26
-                ? new android.app.Notification.Builder(context, CHANNEL) : new android.app.Notification.Builder(context);
+        Notification.Builder builder = new Notification.Builder(context, CHANNEL);
         builder.setSmallIcon(R.drawable.ic_notification)
                 .setContentTitle(context.getString(R.string.notification_backup_failed_title))
                 .setContentText(context.getString(R.string.schedule_exact_needed))
@@ -213,7 +212,7 @@ public final class ScheduledBackupReceiver extends BroadcastReceiver {
     }
 
     private static void createChannel(Context context, NotificationManager manager) {
-        if (Build.VERSION.SDK_INT >= 26) manager.createNotificationChannel(new NotificationChannel(CHANNEL,
+        manager.createNotificationChannel(new NotificationChannel(CHANNEL,
                 context.getString(R.string.notification_channel), NotificationManager.IMPORTANCE_DEFAULT));
     }
 }

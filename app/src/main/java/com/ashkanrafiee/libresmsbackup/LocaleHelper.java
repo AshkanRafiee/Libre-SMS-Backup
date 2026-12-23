@@ -2,7 +2,6 @@ package com.ashkanrafiee.libresmsbackup;
 
 import android.content.Context;
 import android.content.res.Configuration;
-import android.os.Build;
 import android.os.LocaleList;
 
 import java.util.Locale;
@@ -30,15 +29,10 @@ public final class LocaleHelper {
         if (tag == null || tag.isEmpty()) return base;
         Locale locale = forTag(tag);
         Configuration configuration = new Configuration(base.getResources().getConfiguration());
-        if (Build.VERSION.SDK_INT >= 24) {
-            LocaleList locales = new LocaleList(locale);
-            LocaleList.setDefault(locales);
-            configuration.setLocales(locales);
-        } else {
-            Locale.setDefault(locale);
-            configuration.locale = locale;
-        }
-        if (Build.VERSION.SDK_INT >= 17) configuration.setLayoutDirection(locale);
+        LocaleList locales = new LocaleList(locale);
+        LocaleList.setDefault(locales);
+        configuration.setLocales(locales);
+        configuration.setLayoutDirection(locale);
         return base.createConfigurationContext(configuration);
     }
 

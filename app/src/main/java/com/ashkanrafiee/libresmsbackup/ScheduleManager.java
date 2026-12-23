@@ -359,8 +359,7 @@ final class ScheduleManager {
             PendingIntent pending = pendingIntent(context);
             boolean exact = Build.VERSION.SDK_INT < 31 || alarms.canScheduleExactAlarms();
             if (!exact) alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, trigger, pending);
-            else if (Build.VERSION.SDK_INT >= 23) alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, trigger, pending);
-            else alarms.setExact(AlarmManager.RTC_WAKEUP, trigger, pending);
+            else alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, trigger, pending);
             if (exact) ScheduledBackupReceiver.cancelExactAlarmNotification(context);
             else ScheduledBackupReceiver.notifyExactAlarmNeeded(context);
         } catch (SecurityException e) {
