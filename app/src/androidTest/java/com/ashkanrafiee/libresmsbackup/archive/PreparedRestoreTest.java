@@ -141,10 +141,11 @@ public class PreparedRestoreTest extends TestCase {
         };
         File archive = File.createTempFile("preview-test-", ".lsb", context.getCacheDir());
         try {
-            String call = "{\"number\":\"5550100\",\"date\":\"1700000000000.0\",\"duration\":57,\"type\":1,"
+            String call = "{\"number\":\"5550100\",\"date\":\"1700000000000.0\",\"duration\":\"\",\"type\":1,"
                     + "\"numbertype\":\"\",\"features\":\"unknown\",\"new\":\" 1.0 \"}";
             String rejectedCall = "{\"number\":\"5550101\",\"date\":1700000000000,\"duration\":57,\"type\":1}";
-            String json = "{\"schema\":2,\"sms\":[{}],\"calls\":[" + call + "," + call + "," + rejectedCall + "]}";
+            String sameCall = "{\"number\":\"5550100\",\"date\":1700000000000,\"duration\":0,\"type\":1}";
+            String json = "{\"schema\":2,\"sms\":[{\"body\":\"keep\"}],\"calls\":[" + call + "," + sameCall + "," + rejectedCall + "]}";
             try (OutputStream raw = new FileOutputStream(archive);
                  OutputStream output = ArchiveCrypto.openOutput(raw, null, new char[0], false)) {
                 output.write(json.getBytes(StandardCharsets.UTF_8));
@@ -166,8 +167,12 @@ public class PreparedRestoreTest extends TestCase {
                 ContentValues restored = callLog.rows.get(0);
                 assertFalse(restored.containsKey("numbertype"));
                 assertFalse(restored.containsKey("features"));
+                assertEquals(Long.valueOf(0), restored.get("duration"));
                 assertEquals(Long.valueOf(1), restored.get("new"));
                 assertEquals(Long.valueOf(1700000000000L), restored.get("date"));
+                restored.put("duration", " "); // Some providers return blanks for zero-length calls.
+                assertEquals(2, prepared.restore(restoreContext, false, true).duplicates);
+                assertEquals(1, callLog.rows.size());
             }
         } finally {
             archive.delete();

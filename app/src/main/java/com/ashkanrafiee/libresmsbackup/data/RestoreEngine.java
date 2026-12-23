@@ -475,6 +475,8 @@ public final class RestoreEngine {
         }
 
         public Long integer(String name, String raw) throws IOException {
+            // Older archives preserved blank provider durations and restored them as zero.
+            if (this == CALL && "duration".equals(name) && raw.trim().isEmpty()) return 0L;
             try {
                 return exactLong(raw.trim());
             } catch (IOException invalid) {
@@ -962,7 +964,9 @@ public final class RestoreEngine {
                 StringBuilder key = new StringBuilder();
                 for (String column : columns) {
                     int position = cursor.getColumnIndex(column);
-                    appendKeyField(key, position < 0 || cursor.isNull(position) ? null : cursor.getString(position));
+                    String value = position < 0 || cursor.isNull(position) ? null : cursor.getString(position);
+                    if ("duration".equals(column) && value != null && value.trim().isEmpty()) value = "0";
+                    appendKeyField(key, value);
                 }
                 index.add(scope, compactKey(key, digest));
             }

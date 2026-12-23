@@ -124,6 +124,7 @@ public class RestoreEngineTest extends TestCase {
                 "\"sms\":[{\"date\":9223372036854775808}]",
                 "\"sms\":[{\"read\":{\"encoding\":\"base64\",\"data\":\"YQ==\"}}]",
                 "\"calls\":[{\"duration\":1.00000000000000001}]",
+                "\"calls\":[{\"duration\":\"oops\"}]",
                 "\"calls\":[{\"vendor_number\":1e999}]",
                 "\"mms\":{\"messages\":[{\"dateMs\":\"-9223372036854775809\"}]}",
                 "\"calls\":[{\"duration\":true}]",
