@@ -1101,14 +1101,23 @@ public class MainActivity extends Activity {
 
     private TextView stepButton(String glyph) { TextView button = text(glyph, 22, color(R.color.accent_ink)); button.setGravity(Gravity.CENTER); button.setBackground(rounded(color(R.color.accent), 12)); return button; }
 
+    static EditText passwordField(Context context, int hint, boolean creating) {
+        EditText field = new EditText(context);
+        field.setHint(hint);
+        field.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        field.setSaveEnabled(false);
+        field.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_YES);
+        // AndroidX HintConstants.AUTOFILL_HINT_NEW_PASSWORD has no framework constant.
+        field.setAutofillHints(creating ? "newPassword" : View.AUTOFILL_HINT_PASSWORD);
+        return field;
+    }
+
     private void askManualEncryptionPassword(Runnable saved, boolean revertOnCancel) {
         LinearLayout fields = new LinearLayout(this); fields.setOrientation(LinearLayout.VERTICAL);
         fields.setPadding(dp(22), 0, dp(22), 0);
-        EditText password = new EditText(this); password.setHint(getString(R.string.password_hint));
-        password.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        EditText password = passwordField(this, R.string.password_hint, true);
         fields.addView(password, new LinearLayout.LayoutParams(-1, dp(52)));
-        EditText repeat = new EditText(this); repeat.setHint(getString(R.string.password_repeat_hint));
-        repeat.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        EditText repeat = passwordField(this, R.string.password_repeat_hint, true);
         fields.addView(repeat, new LinearLayout.LayoutParams(-1, dp(52)));
         Runnable revert = () -> {
             if (revertOnCancel) {
@@ -1125,11 +1134,12 @@ public class MainActivity extends Activity {
                 .setNegativeButton(getString(R.string.action_cancel), (d, w) -> revert.run())
                 .setPositiveButton(getString(R.string.action_continue), null).create();
         dialog.setOnCancelListener(d -> revert.run());
+        dialog.setOnDismissListener(d -> { password.setText(""); repeat.setText(""); });
         dialog.setOnShowListener(d -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
-            String value = password.getText().toString();
-            if (value.length() < 8) { password.setError(getString(R.string.password_error_length)); return; }
-            if (!value.equals(repeat.getText().toString())) { repeat.setError(getString(R.string.password_error_mismatch)); return; }
-            char[] secret = value.toCharArray();
+            if (password.length() < 8) { password.setError(getString(R.string.password_error_length)); return; }
+            if (!TextUtils.equals(password.getText(), repeat.getText())) { repeat.setError(getString(R.string.password_error_mismatch)); return; }
+            char[] secret = new char[password.length()];
+            password.getText().getChars(0, secret.length, secret, 0);
             try {
                 EncryptionPassword.save(this, secret);
                 BackupOptions.setEncrypted(this, true);
@@ -1144,6 +1154,7 @@ public class MainActivity extends Activity {
             }
         }));
         dialog.show();
+        password.requestFocus();
     }
 
     private void encryptionChanged(boolean enabled) {
@@ -1321,8 +1332,7 @@ public class MainActivity extends Activity {
     private void askRestorePassword(RestoreSession session) {
         LinearLayout fields = new LinearLayout(this); fields.setOrientation(LinearLayout.VERTICAL);
         fields.setPadding(dp(22), 0, dp(22), 0);
-        EditText password = new EditText(this); password.setHint(getString(R.string.password_hint));
-        password.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        EditText password = passwordField(this, R.string.password_hint, false);
         fields.addView(password, new LinearLayout.LayoutParams(-1, dp(52)));
         AlertDialog dialog = new AlertDialog.Builder(this)
                 .setTitle(getString(R.string.dialog_restore_password_title))
@@ -1339,6 +1349,7 @@ public class MainActivity extends Activity {
         }));
         restoreDialog = dialog;
         dialog.show();
+        password.requestFocus();
     }
 
     private void setBusy(boolean busy, String message) {
