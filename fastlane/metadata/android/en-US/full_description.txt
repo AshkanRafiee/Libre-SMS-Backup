@@ -2,7 +2,7 @@ Back up your SMS, available MMS, and call history without giving the app interne
 
 • Choose what to back up: messages, call logs, or both.
 • Save large backups directly to your chosen folder or SD card. Switch apps or turn off the screen during a manual backup. Follow silent progress updates, cancel, or get a separate result notification.
-• See the percentage of records processed during manual backups and while restoring records. If either fails, see how far it got.
+• See the percentage of records processed during manual backups and while restoring records. If a manual backup fails, see how far it got.
 • Restore older backups too. New encrypted backups require version 1.2.0 or later to restore.
 • See what’s new in About, even offline.
 • Back up automatically: schedule daily, weekly, or monthly runs at a time you choose.

@@ -29,8 +29,8 @@ From the About screen, you may create an issue report. Before sharing, the app
 asks whether to add an optional diagnostic section at the end of the email. That
 section contains only an allow-listed app version, Android version, language,
 device model, ROM/build information, app memory limit, feature state, and sanitized error state.
-After a failure, this can include the last known percentage and record counts
-for a manual backup or restore, plus the amount written for a manual backup.
+After a manual backup fails, this can include the last known percentage,
+record counts and amount written in MiB.
 It contains no messages, phone numbers, contacts, passwords, archives, storage
 paths, or unique device identifiers. You can
 also choose to share only the report template without diagnostics. Nothing is

@@ -10,7 +10,7 @@
 
 You can switch apps or turn off the screen. Optional notifications let you follow progress, cancel before the final save, and see the result. Android has separate notification categories for manual backup progress (silent) and results (default alert settings). You can also reopen the app to check progress or cancel.
 
-The percentage tracks records processed. A single MMS with large attachments can take longer than many text messages. If a manual backup fails, check the last known percentage, record counts and amount written in MiB, when available. Even at 100%, wait for confirmation that the archive was saved.
+The percentage tracks records processed. A single MMS with large attachments can take longer than many text messages. Progress stops at 99% while the archive finishes saving. If a manual backup fails, check the last known percentage, record counts and amount written in MiB, when available.
 
 If the app reports an interruption or timeout, tap **Back up now** to start a new backup. An unfinished backup cannot resume. Check the result before relying on the new copy.
 
@@ -53,7 +53,7 @@ New backups can contain up to 32 GiB of encoded data with or without encryption.
 2. Install Libre SMS Backup on the destination phone, open **Restore from backup**, and choose the archive. Enter its password if prompted. The app authenticates an encrypted archive before writing records and warns you if the archive is not encrypted.
 3. Review the preview and choose messages, calls, or both. Android may require the default SMS role for message restore and write access for restoring call logs. Matching records are skipped; check the final summary for anything that could not be restored.
 
-While the app writes records, the percentage tracks how many selected records it has processed. If restore fails, the last known percentage and record counts can help you see how far it got.
+While the app writes records, the percentage includes duplicates skipped and records that could not be restored. Check the final summary for the number restored.
 
 An MMS is reported as unrestored if its attachment data is missing or its incoming group conversation cannot be recreated. Backups can preserve group conversation information when the source phone makes it available. Keep the original archive if any messages could not be restored.
 
