@@ -168,6 +168,9 @@ public class RestoreLifecycleTest extends TestCase {
                 assertTrue(ManualBackupService.state.message.endsWith("33% · 1/3\n17 MiB"));
                 assertTrue(ReportDiagnostics.create(pending).contains("33% · 1/3 17 MiB"));
                 assertFalse(prefs.contains("manual_checkpoint"));
+                prefs.edit().putString("manual_last_error", new String(new char[200]).replace('\0', 'x')
+                        + "\n33% · 1/3\n17 MiB").apply();
+                assertTrue(ReportDiagnostics.create(pending).contains("33% · 1/3 17 MiB"));
                 ManualBackupService.start(pending);
                 assertFalse(prefs.contains("manual_last_error"));
                 return null;

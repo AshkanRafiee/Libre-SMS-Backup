@@ -48,7 +48,8 @@ final class ReportDiagnostics {
         report.append("last_scheduled_error=")
                 .append(safe(ScheduleManager.prefs(context).getString("last_error", ""))).append('\n');
         report.append("last_manual_error=")
-                .append(safe(ScheduleManager.prefs(context).getString("manual_last_error", ""))).append('\n');
+                // Leave room for record counts and MiB after a translated error message.
+                .append(safe(ScheduleManager.prefs(context).getString("manual_last_error", ""), 320)).append('\n');
         report.append(LAST_RESTORE_ERROR).append('=').append(lastRestoreError(context)).append('\n');
         return report.toString();
     }
@@ -112,9 +113,13 @@ final class ReportDiagnostics {
     }
 
     private static String safe(String value) {
+        return safe(value, 200);
+    }
+
+    private static String safe(String value, int limit) {
         if (value == null || value.isEmpty()) return "none";
         String cleaned = value.replaceAll("[\\p{Cntrl}\\r\\n]+", " ").trim();
-        if (cleaned.length() > 200) cleaned = cleaned.substring(0, 200);
+        if (cleaned.length() > limit) cleaned = cleaned.substring(0, limit);
         return cleaned.isEmpty() ? "none" : cleaned;
     }
 }
