@@ -29,6 +29,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 public final class ManualBackupService extends Service {
     private static final String CHANNEL = "manual_backups";
+    private static final String RESULTS = "manual_backup_results";
     private static final String IN_PROGRESS = "manual_in_progress";
     private static final int PROGRESS = 404, RESULT = 405;
     private static final long LIMIT = TimeUnit.HOURS.toMillis(6);
@@ -311,10 +312,30 @@ public final class ManualBackupService extends Service {
         } catch (RuntimeException ignored) { } // Notification failure must not invalidate an archive.
     }
 
+    static NotificationChannel resultChannel(Context context, NotificationChannel progress,
+                                             NotificationChannel existing) {
+        if (existing != null) return existing;
+        // Before the split, blocking progress also blocked all manual results.
+        if (progress == null || progress.getImportance() == NotificationManager.IMPORTANCE_NONE) return null;
+        return new NotificationChannel(RESULTS, context.getString(R.string.manual_backup_results),
+                NotificationManager.IMPORTANCE_DEFAULT);
+    }
+
     private Notification notification(State value) {
+        boolean cancelled = !value.running && !value.success && value.message.equals(getString(R.string.backup_cancelled));
+        String channel = CHANNEL;
+        if (!value.running && !cancelled) {
+            NotificationManager manager = getSystemService(NotificationManager.class);
+            NotificationChannel existing = manager.getNotificationChannel(RESULTS);
+            NotificationChannel results = resultChannel(this, manager.getNotificationChannel(CHANNEL), existing);
+            if (results != null) {
+                if (existing == null) manager.createNotificationChannel(results);
+                channel = RESULTS;
+            }
+        }
         Intent open = new Intent(this, MainActivity.class)
                 .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-        Notification.Builder builder = new Notification.Builder(this, CHANNEL)
+        Notification.Builder builder = new Notification.Builder(this, channel)
                 .setSmallIcon(R.drawable.ic_notification).setVisibility(Notification.VISIBILITY_PRIVATE)
                 .setContentIntent(PendingIntent.getActivity(this, PROGRESS, open, PendingIntent.FLAG_IMMUTABLE))
                 .setContentText(value.message).setStyle(new Notification.BigTextStyle().bigText(value.message));
@@ -329,7 +350,7 @@ public final class ManualBackupService extends Service {
             }
             int title = R.string.manual_backup_failed;
             if (value.success) title = value.title;
-            else if (value.message.equals(getString(R.string.backup_cancelled))) title = R.string.status_manual_backup;
+            else if (cancelled) title = R.string.status_manual_backup;
             return builder.setContentTitle(getString(title)).setAutoCancel(true).build();
         }
         if (Build.VERSION.SDK_INT >= 31) builder.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE);
