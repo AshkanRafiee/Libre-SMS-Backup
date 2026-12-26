@@ -9,6 +9,7 @@ import android.widget.EditText;
 
 import androidx.test.platform.app.InstrumentationRegistry;
 
+import java.util.Arrays;
 import java.util.concurrent.FutureTask;
 
 import junit.framework.TestCase;
@@ -29,8 +30,8 @@ public class PasswordAutofillTest extends TestCase {
 
     private static void checkField(EditText field, String hint) {
         assertEquals(View.IMPORTANT_FOR_AUTOFILL_YES, field.getImportantForAutofill());
-        assertEquals(1, field.getAutofillHints().length);
-        assertEquals(hint, field.getAutofillHints()[0]);
+        // Android may supply additional hints for password fields.
+        assertTrue(Arrays.asList(field.getAutofillHints()).contains(hint));
         assertFalse(field.isSaveEnabled());
         assertEquals(InputType.TYPE_TEXT_VARIATION_PASSWORD, field.getInputType() & InputType.TYPE_MASK_VARIATION);
         field.autofill(AutofillValue.forText("test value"));
