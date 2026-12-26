@@ -151,6 +151,33 @@ public class RestoreLifecycleTest extends TestCase {
         });
     }
 
+    public void testRecordProgressAndInterruptedBackupReport() throws Exception {
+        assertEquals(33, ManualBackupService.percent(1, 3, true));
+        assertEquals(99, ManualBackupService.percent(Integer.MAX_VALUE, Integer.MAX_VALUE, true));
+        assertEquals(100, ManualBackupService.percent(10, 10, false));
+        assertEquals("waiting", ManualBackupService.withPercent(context, "waiting", 0, 0, true));
+        assertEquals("waiting", ManualBackupService.withPercent(context, "waiting", 0, -1, false));
+        onMain(() -> {
+            PendingStart pending = new PendingStart(context);
+            SharedPreferences prefs = ScheduleManager.prefs(pending);
+            try {
+                ManualBackupService.start(pending);
+                prefs.edit().putString("manual_checkpoint", "\n33% · 1/3\n17 MiB").apply();
+                pending.dropProcessState();
+                ManualBackupService.recover(pending);
+                assertTrue(ManualBackupService.state.message.endsWith("33% · 1/3\n17 MiB"));
+                assertTrue(ReportDiagnostics.create(pending).contains("33% · 1/3 17 MiB"));
+                assertFalse(prefs.contains("manual_checkpoint"));
+                ManualBackupService.start(pending);
+                assertFalse(prefs.contains("manual_last_error"));
+                return null;
+            } finally {
+                pending.dropProcessState();
+                prefs.edit().clear().apply();
+            }
+        });
+    }
+
     public void testManualBackupSurvivesRecreationAndCanStillBeCancelled() throws Exception {
         PendingStart pending = new PendingStart(context);
         try {

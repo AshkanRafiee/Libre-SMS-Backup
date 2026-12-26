@@ -1409,7 +1409,8 @@ public class MainActivity extends Activity {
         if (state.running) {
             if (!operationBusy) setBusy(true, getString(R.string.status_backing_up));
             operationMessage.setText(state.message);
-            if (state.total > 0) showRecordProgress(state.message, state.completed, state.total);
+            if (state.total > 0) showRecordProgress(state.message,
+                    ManualBackupService.percent(state.completed, state.total, true), 100);
             operationDialog.getButton(AlertDialog.BUTTON_NEGATIVE).setEnabled(state.cancellable);
         } else if (operationBusy) {
             setBusy(false, state.message);
@@ -1451,9 +1452,10 @@ public class MainActivity extends Activity {
             operationMessage.setText(getString(R.string.restore_check_progress, session.readMiB));
         }
         if (session.step == RestoreSession.Step.WRITING) {
-            showRecordProgress(getString(R.string.restore_progress,
-                    session.completedRecords, session.totalRecords, session.restoredRecords),
-                    session.completedRecords, session.totalRecords);
+            String message = getString(R.string.restore_progress,
+                    session.completedRecords, session.totalRecords, session.restoredRecords);
+            showRecordProgress(ManualBackupService.withPercent(this, message,
+                    session.completedRecords, session.totalRecords, false), session.completedRecords, session.totalRecords);
         }
     }
 

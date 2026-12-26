@@ -20,6 +20,7 @@ import android.provider.Telephony;
 
 import com.ashkanrafiee.libresmsbackup.archive.ArchiveFormat;
 
+import java.text.NumberFormat;
 import java.util.Arrays;
 import java.util.UUID;
 import java.util.concurrent.CancellationException;
@@ -31,6 +32,7 @@ public final class ManualBackupService extends Service {
     private static final String CHANNEL = "manual_backups";
     private static final String RESULTS = "manual_backup_results";
     private static final String IN_PROGRESS = "manual_in_progress";
+    private static final String CHECKPOINT = "manual_checkpoint";
     private static final int PROGRESS = 404, RESULT = 405;
     private static final long LIMIT = TimeUnit.HOURS.toMillis(6);
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
@@ -69,6 +71,7 @@ public final class ManualBackupService extends Service {
         final String cancelling;
         volatile int stopped;
         State saved;
+        volatile String progress = "";
         ManualBackupService service;
 
         Run(Context context) {
@@ -95,14 +98,15 @@ public final class ManualBackupService extends Service {
                     .putString("switch_back_reason", "restricted").apply();
         }
         ScheduleManager.prefs(context).edit().putLong("manual_last_attempt", System.currentTimeMillis())
-                .putBoolean(IN_PROGRESS, true).remove("manual_last_error").apply();
+                .putBoolean(IN_PROGRESS, true).remove(CHECKPOINT).remove("manual_last_error").apply();
         update(new State(next, true, false, context.getString(R.string.status_backing_up), 0, 0, 0));
     }
 
     static void recover(Context context) {
         if ((state != null && state.running) || !ScheduleManager.prefs(context).getBoolean(IN_PROGRESS, false)) return;
         String message = context.getString(R.string.manual_backup_interrupted);
-        ScheduleManager.prefs(context).edit().remove(IN_PROGRESS).putString("manual_last_error", message).apply();
+        message += ScheduleManager.prefs(context).getString(CHECKPOINT, "");
+        ScheduleManager.prefs(context).edit().remove(IN_PROGRESS).remove(CHECKPOINT).putString("manual_last_error", message).apply();
         update(failure(message));
     }
 
@@ -164,8 +168,8 @@ public final class ManualBackupService extends Service {
         char[] secret = null;
         State result;
         int fallback = R.string.error_no_destination;
+        Progress progress = new Progress(current);
         try {
-            Progress progress = new Progress(current);
             progress.checkCancelled();
             partial = ScheduleManager.newBackupFile(this, current.folder, current.encrypted);
             progress.checkCancelled();
@@ -183,7 +187,7 @@ public final class ManualBackupService extends Service {
                 if (secret != null) Arrays.fill(secret, '\0');
             }
             if (!current.cancellable.compareAndSet(true, false)) throw new CancellationException();
-            progress.post(getString(R.string.backup_progress_saving), false);
+            progress.post(progress.saving(), false);
             State saved = new State(null, false, true, BackupSummaryFormatter.format(this, summary),
                     BackupSummaryFormatter.title(summary, R.string.notice_backup_complete_title), 0, 0);
             Uri published = ScheduleManager.publishBackupFile(this, partial, () -> current.stopped != 0);
@@ -196,7 +200,7 @@ public final class ManualBackupService extends Service {
                 ScheduleManager.prefs(this).edit().putLong("manual_last_success", System.currentTimeMillis())
                         .putInt("manual_last_omitted_attachments", summary.omittedAttachments)
                         .putBoolean("manual_last_check_access", summary.checkAccess)
-                        .remove(IN_PROGRESS).remove("manual_last_error").apply();
+                        .remove(IN_PROGRESS).remove(CHECKPOINT).remove("manual_last_error").apply();
             }
             result = saved;
             if (!summary.checkAccess && summary.omittedAttachments == 0) {
@@ -204,6 +208,7 @@ public final class ManualBackupService extends Service {
                 catch (Exception ignored) { }
             }
         } catch (Exception error) {
+            current.progress = progress.snapshot();
             String detail = BackupFailure.message(this, error);
             if (error instanceof SmsAccess.RestrictedException) fallback = R.string.error_sms_restricted;
             if (error instanceof CancellationException) fallback = R.string.backup_cancelled;
@@ -245,7 +250,9 @@ public final class ManualBackupService extends Service {
         }
         if (!result.success) {
             if (current.stopped != 0) result = failure(getString(current.stopped));
-            ScheduleManager.prefs(this).edit().remove(IN_PROGRESS).putString("manual_last_error", result.message).apply();
+            if (current.stopped != R.string.backup_cancelled) result = failure(result.message + current.progress);
+            ScheduleManager.prefs(this).edit().remove(IN_PROGRESS).remove(CHECKPOINT)
+                    .putString("manual_last_error", result.message).apply();
         }
         current.service = null;
         run = null;
@@ -255,10 +262,21 @@ public final class ManualBackupService extends Service {
         notifyUser(RESULT, result);
     }
 
+    static int percent(int completed, int total, boolean backup) {
+        if (total <= 0) return 0;
+        return (int) Math.min(backup ? 99 : 100, Math.max(0, completed) * 100L / total);
+    }
+
+    static String withPercent(Context context, String message, int completed, int total, boolean backup) {
+        if (total <= 0) return message;
+        NumberFormat format = NumberFormat.getPercentInstance(context.getResources().getConfiguration().getLocales().get(0));
+        return format.format(percent(completed, total, backup) / 100.0) + " · " + message;
+    }
+
     private final class Progress implements ArchiveFormat.BackupProgressListener {
         private final Run current;
-        private int completed, total;
-        private long bytes, lastUpdate;
+        private int completed, total = -1;
+        private long bytes, lastUpdate, lastCheckpoint;
 
         Progress(Run current) { this.current = current; }
 
@@ -282,10 +300,27 @@ public final class ManualBackupService extends Service {
             long now = SystemClock.uptimeMillis();
             if (!force && now - lastUpdate < 500) return;
             lastUpdate = now;
-            String message = getString(R.string.backup_progress, completed, total);
-            if (bytes >= 1 << 20) message += "\n" + getString(R.string.backup_progress_bytes, bytes >> 20);
-            if (completed == total) message += "\n" + getString(R.string.backup_progress_saving);
-            post(message, true);
+            if (total < 0) return;
+            current.progress = snapshot();
+            if (force || now - lastCheckpoint >= 10000) {
+                lastCheckpoint = now;
+                String checkpoint = current.progress;
+                synchronized (current) {
+                    checkCancelled();
+                    ScheduleManager.prefs(ManualBackupService.this).edit().putString(CHECKPOINT, checkpoint).apply();
+                }
+            }
+            post(completed == total ? saving() : current.progress.trim(), true);
+        }
+
+        private String snapshot() {
+            if (total < 0) return "";
+            return "\n" + withPercent(ManualBackupService.this, getString(R.string.backup_progress, completed, total),
+                    completed, total, true) + "\n" + getString(R.string.backup_progress_bytes, bytes >> 20);
+        }
+
+        private String saving() {
+            return current.progress.trim() + "\n" + getString(R.string.backup_progress_saving);
         }
 
         private void post(String message, boolean cancellable) {
@@ -360,6 +395,6 @@ public final class ManualBackupService extends Service {
                     PendingIntent.getService(this, PROGRESS, cancel, PendingIntent.FLAG_IMMUTABLE)).build());
         }
         return builder.setContentTitle(getString(R.string.status_manual_backup)).setOngoing(true)
-                .setOnlyAlertOnce(true).setProgress(value.total, value.completed, value.total == 0).build();
+                .setOnlyAlertOnce(true).setProgress(100, percent(value.completed, value.total, true), value.total <= 0).build();
     }
 }
