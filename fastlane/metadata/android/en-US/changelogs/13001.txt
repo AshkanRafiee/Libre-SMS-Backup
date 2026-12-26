@@ -1,0 +1,4 @@
+• Your password manager may now suggest passwords through Android Autofill.
+• Manual backups and restores now show the percentage of records processed while writing.
+• If either fails, see the last known percentage and record counts, plus MiB written for manual backups when available. Optional diagnostics include these counts.
+• Manual backup progress stays silent. Results now use a separate notification category with default alerts.
