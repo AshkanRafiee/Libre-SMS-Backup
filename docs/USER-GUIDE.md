@@ -8,7 +8,9 @@
 
 ### While a manual backup runs
 
-You can switch apps or turn off the screen. Allow notifications to follow progress, cancel before the final save, and see the result when the backup finishes. Notifications are optional. You can also reopen the app to check progress or cancel.
+You can switch apps or turn off the screen. Optional notifications let you follow progress, cancel before the final save, and see the result. Android has separate notification categories for manual backup progress (silent) and results (default alert settings). You can also reopen the app to check progress or cancel.
+
+The percentage tracks records processed. A single MMS with large attachments can take longer than many text messages. If a manual backup fails, check the last known percentage, record counts and amount written in MiB, when available. Even at 100%, wait for confirmation that the archive was saved.
 
 If the app reports an interruption or timeout, tap **Back up now** to start a new backup. An unfinished backup cannot resume. Check the result before relying on the new copy.
 
@@ -37,7 +39,7 @@ Each backup is a versioned Libre SMS Backup archive. An unencrypted `.lsb` can b
 
 Encryption is off by default. Turning it on or off only affects future backups. Keep the original password separately from the archive: a different phone cannot retrieve it for you, and the project cannot recover it. Clearing app data removes the app's settings and saved password but does not remove the archives from your chosen folder.
 
-If the app cannot read the saved password, cancelling the password prompt leaves encryption on. Enter a password before trying another encrypted backup. Existing archives still require their original passwords.
+Password fields give Android Autofill hints. Whether you see a suggestion depends on your device and password manager. If the app cannot read the saved password, cancelling the password prompt leaves encryption on. Enter a password before trying another encrypted backup. Existing archives still require their original passwords.
 
 Backups are written directly to your selected folder. Some internal space is still needed to process individual attachments. A file ending in `.partial` is unfinished. You can cancel the check before importing. If a storage location limits the size of one file, try a different location even if plenty of space is free.
 
@@ -51,10 +53,12 @@ New backups can contain up to 32 GiB of encoded data with or without encryption.
 2. Install Libre SMS Backup on the destination phone, open **Restore from backup**, and choose the archive. Enter its password if prompted. The app authenticates an encrypted archive before writing records and warns you if the archive is not encrypted.
 3. Review the preview and choose messages, calls, or both. Android may require the default SMS role for message restore and write access for restoring call logs. Matching records are skipped; check the final summary for anything that could not be restored.
 
+While the app writes records, the percentage tracks how many selected records it has processed. If restore fails, the last known percentage and record counts can help you see how far it got.
+
 An MMS is reported as unrestored if its attachment data is missing or its incoming group conversation cannot be recreated. Backups can preserve group conversation information when the source phone makes it available. Keep the original archive if any messages could not be restored.
 
 **Switch back to your regular SMS app after backup or restore.** Libre SMS Backup does not handle incoming MMS while it is the default SMS app. Avoid the temporary switch when you're expecting MMS. Allow notifications for a reminder to switch back. The app guides you back to Android's default-app settings.
 
 ## Display, help, and privacy
 
-Use **Display** at the bottom of the home screen to choose the app language and system, light, or dark theme. In **About**, tap the app card to read what’s new without an internet connection. Choose **Report a problem** to create a report with or without technical diagnostics. Diagnostics do not include messages or call details but can include device and build information. Review the report before sharing; nothing is sent automatically. The [privacy policy](../PRIVACY.md) explains what stays on the device and what a provider or sharing app can access.
+Use **Display** at the bottom of the home screen to choose the app language and system, light, or dark theme. In **About**, tap the app card to read what’s new without an internet connection. Choose **Report a problem** to create a report with or without technical diagnostics. Diagnostics can include device and build information, progress at failure, record counts and the amount written, but no messages or call details. Review the report before sharing; nothing is sent automatically. The [privacy policy](../PRIVACY.md) explains what stays on the device and what a provider or sharing app can access.

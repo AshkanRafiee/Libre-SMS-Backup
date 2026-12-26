@@ -1,6 +1,6 @@
 # Libre SMS Backup privacy policy
 
-**Effective date: 2026-12-22**
+**Effective date: 2026-12-26**
 
 Libre SMS Backup is local-first software. It does not operate an account,
 analytics service, advertising service, cloud backend, or network upload path.
@@ -20,6 +20,7 @@ Android’s `dataSync` foreground service type lets a manual backup continue whe
 you switch apps. A temporary partial wake lock keeps the processor running
 with the screen off. Neither grants internet access. Optional notifications
 show progress and results, including record counts, and let you cancel the backup.
+Progress updates are silent by default. Results use a separate notification category.
 Your Android settings control what appears on the lock screen.
 
 ## Issue reports
@@ -28,6 +29,8 @@ From the About screen, you may create an issue report. Before sharing, the app
 asks whether to add an optional diagnostic section at the end of the email. That
 section contains only an allow-listed app version, Android version, language,
 device model, ROM/build information, app memory limit, feature state, and sanitized error state.
+After a failure, this can include the last known percentage and record counts
+for a manual backup or restore, plus the amount written for a manual backup.
 It contains no messages, phone numbers, contacts, passwords, archives, storage
 paths, or unique device identifiers. You can
 also choose to share only the report template without diagnostics. Nothing is
@@ -53,6 +56,9 @@ to protect archives and an Android Keystore-wrapped value may be retained on
 the device so scheduled backups can run. The password is not stored as plain
 text. Cancelling the prompt to re-enter an unavailable password leaves encryption
 enabled. The project cannot recover a forgotten password or encrypted archive.
+
+Password fields provide hints to Android Autofill. If you use a password manager,
+its own privacy and sync settings apply to passwords you save with it.
 
 ## Default SMS role
 

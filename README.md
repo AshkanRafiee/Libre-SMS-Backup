@@ -15,7 +15,7 @@
   <a href="https://cafebazaar.ir/app/com.ashkanrafiee.libresmsbackup">Cafe Bazaar</a>
 </p>
 
-Keep a copy of your SMS, available MMS, and call history in a folder you choose. Manual backups continue when you switch apps or turn off the screen. Optional notifications let you follow progress, cancel a backup, and see the result.
+Keep a copy of your SMS, available MMS, and call history in a folder you choose. Manual backups continue when you switch apps or turn off the screen. Follow progress by percentage during manual backups and while restoring records. Optional notifications let you cancel a backup and get the result.
 
 ## Private by design
 
