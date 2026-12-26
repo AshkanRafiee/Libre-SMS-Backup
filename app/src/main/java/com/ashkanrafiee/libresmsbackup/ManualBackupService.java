@@ -187,7 +187,8 @@ public final class ManualBackupService extends Service {
                 if (secret != null) Arrays.fill(secret, '\0');
             }
             if (!current.cancellable.compareAndSet(true, false)) throw new CancellationException();
-            progress.post(progress.saving(), false);
+            // Capture final bytes even if the last write was inside the UI throttle window.
+            progress.report(true);
             State saved = new State(null, false, true, BackupSummaryFormatter.format(this, summary),
                     BackupSummaryFormatter.title(summary, R.string.notice_backup_complete_title), 0, 0);
             Uri published = ScheduleManager.publishBackupFile(this, partial, () -> current.stopped != 0);
@@ -310,7 +311,8 @@ public final class ManualBackupService extends Service {
                     ScheduleManager.prefs(ManualBackupService.this).edit().putString(CHECKPOINT, checkpoint).apply();
                 }
             }
-            post(completed == total ? saving() : current.progress.trim(), true);
+            boolean cancellable = current.cancellable.get();
+            post(!cancellable || completed == total ? saving() : current.progress.trim(), cancellable);
         }
 
         private String snapshot() {
