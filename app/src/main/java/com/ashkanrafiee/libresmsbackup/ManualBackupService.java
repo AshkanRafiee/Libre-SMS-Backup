@@ -31,7 +31,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 public final class ManualBackupService extends Service {
     private static final String IN_PROGRESS = "manual_in_progress";
     private static final String CHECKPOINT = "manual_checkpoint";
-    private static final int PROGRESS = 404, RESULT = 405;
+    private static final int PROGRESS = 404, RESULT = 405, REMINDER = 406;
+    static final String SWITCH_BACK = "sms_switch_back";
     private static final long LIMIT = TimeUnit.HOURS.toMillis(6);
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
 
@@ -106,6 +107,7 @@ public final class ManualBackupService extends Service {
         message += ScheduleManager.prefs(context).getString(CHECKPOINT, "");
         ScheduleManager.prefs(context).edit().remove(IN_PROGRESS).remove(CHECKPOINT).putString("manual_last_error", message).apply();
         update(failure(message));
+        updateReminder(context, true);
     }
 
     static void cancel() {
@@ -143,7 +145,7 @@ public final class ManualBackupService extends Service {
                 NotificationManager manager = getSystemService(NotificationManager.class);
                 manager.createNotificationChannel(new NotificationChannel(NotificationSettings.PROGRESS,
                         getString(R.string.status_manual_backup), NotificationManager.IMPORTANCE_LOW));
-                Notification progress = notification(state, NotificationSettings.PROGRESS, false, false);
+                Notification progress = notification(state, NotificationSettings.PROGRESS, false);
                 if (Build.VERSION.SDK_INT >= 29)
                     startForeground(PROGRESS, progress, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC);
                 else startForeground(PROGRESS, progress);
@@ -259,6 +261,7 @@ public final class ManualBackupService extends Service {
         stopSelf();
         update(result);
         notifyResult(result, current.stopped == R.string.backup_cancelled);
+        updateReminder(this, true);
     }
 
     static int percent(int completed, int total, boolean backup) {
@@ -345,7 +348,7 @@ public final class ManualBackupService extends Service {
             NotificationManager manager = getSystemService(NotificationManager.class);
             if (manager != null && manager.areNotificationsEnabled()
                     && NotificationSettings.selectChannel(manager.getNotificationChannel(NotificationSettings.PROGRESS), null) != null)
-                manager.notify(PROGRESS, notification(value, NotificationSettings.PROGRESS, false, false));
+                manager.notify(PROGRESS, notification(value, NotificationSettings.PROGRESS, false));
         } catch (RuntimeException ignored) { }
     }
 
@@ -353,29 +356,60 @@ public final class ManualBackupService extends Service {
         try {
             NotificationManager manager = getSystemService(NotificationManager.class);
             if (manager == null) return;
-            boolean switchBack = needsSwitchBack(this);
-            String category = resultCategory(value.success, value.title, cancelled, switchBack);
+            String category = resultCategory(value.success, value.title, cancelled);
             String channel = NotificationSettings.resultChannel(this, manager, category, true);
-            if (channel == null) return;
-            // A plain user cancellation remains a quiet progress update.
-            boolean quiet = cancelled && !switchBack;
-            if (quiet) {
+            if (cancelled && channel != null)
                 channel = NotificationSettings.selectChannel(manager.getNotificationChannel(NotificationSettings.PROGRESS), null);
-                if (channel == null) return;
+            String tag = cancelled ? NotificationSettings.PROGRESS : category;
+            for (String old : new String[]{NotificationSettings.SUCCESS, NotificationSettings.WARNING,
+                    NotificationSettings.ERROR, NotificationSettings.PROGRESS}) {
+                if (channel == null || !old.equals(tag)) manager.cancel(old, RESULT);
             }
-            manager.notify(quiet ? NotificationSettings.PROGRESS : category,
-                    RESULT, notification(value, channel, cancelled, switchBack));
+            if (channel != null) manager.notify(tag, RESULT, notification(value, channel, cancelled));
         } catch (RuntimeException ignored) { } // Notification failure must not invalidate an archive.
     }
 
-    static String resultCategory(boolean success, int title, boolean cancelled, boolean switchBack) {
+    static void clearResolvedReminder(Context context) {
+        updateReminder(context, false);
+    }
+
+    private static void updateReminder(Context context, boolean postIfPending) {
+        try {
+            NotificationManager manager = context.getSystemService(NotificationManager.class);
+            if (manager == null) return;
+            if (!needsSwitchBack(context)) {
+                manager.cancel(REMINDER);
+                return;
+            }
+            if (!postIfPending) return;
+            manager.createNotificationChannel(new NotificationChannel(SWITCH_BACK,
+                    context.getString(R.string.restricted_switch_back_title), NotificationManager.IMPORTANCE_DEFAULT));
+            String channel = NotificationSettings.systemChannel(context, manager, SWITCH_BACK, true);
+            if (channel != null) manager.notify(REMINDER, reminder(context, channel));
+        } catch (RuntimeException ignored) { } // MainActivity also prompts while the role is pending.
+    }
+
+    static Notification reminder(Context context, String channel) {
+        String message = context.getString(R.string.restricted_switch_back_message);
+        PendingIntent settings = PendingIntent.getActivity(context, REMINDER,
+                new Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS), PendingIntent.FLAG_IMMUTABLE);
+        return new Notification.Builder(context, channel)
+                .setSmallIcon(R.drawable.ic_backup_notification).setVisibility(Notification.VISIBILITY_PRIVATE)
+                .setCategory(Notification.CATEGORY_REMINDER).setAutoCancel(true)
+                .setContentTitle(context.getString(R.string.restricted_switch_back_title))
+                .setContentText(message).setStyle(new Notification.BigTextStyle().bigText(message))
+                .setContentIntent(settings).addAction(new Notification.Action.Builder(null,
+                        context.getString(R.string.restricted_switch_back_action), settings).build()).build();
+    }
+
+    static String resultCategory(boolean success, int title, boolean cancelled) {
         if (cancelled) return NotificationSettings.WARNING;
         if (!success) return NotificationSettings.ERROR;
-        return switchBack || title != R.string.notice_backup_complete_title
+        return title != R.string.notice_backup_complete_title
                 ? NotificationSettings.WARNING : NotificationSettings.SUCCESS;
     }
 
-    private Notification notification(State value, String channel, boolean cancelled, boolean switchBack) {
+    private Notification notification(State value, String channel, boolean cancelled) {
         Intent open = new Intent(this, MainActivity.class)
                 .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         Notification.Builder builder = new Notification.Builder(this, channel)
@@ -383,19 +417,11 @@ public final class ManualBackupService extends Service {
                 .setContentIntent(PendingIntent.getActivity(this, PROGRESS, open, PendingIntent.FLAG_IMMUTABLE))
                 .setContentText(value.message).setStyle(new Notification.BigTextStyle().bigText(value.message));
         if (!value.running) {
-            if (switchBack) {
-                String reminder = getString(R.string.restricted_switch_back_title);
-                builder.setContentText(reminder).setStyle(new Notification.BigTextStyle()
-                        .bigText(reminder + "\n" + value.message));
-                Intent settings = new Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS);
-                builder.addAction(new Notification.Action.Builder(null, getString(R.string.restricted_switch_back_action),
-                        PendingIntent.getActivity(this, RESULT, settings, PendingIntent.FLAG_IMMUTABLE)).build());
-            }
             int title = R.string.manual_backup_failed;
             if (value.success) title = value.title;
             else if (cancelled) title = R.string.status_manual_backup;
-            String category = resultCategory(value.success, value.title, cancelled, switchBack);
-            return builder.setCategory(cancelled && !switchBack ? Notification.CATEGORY_STATUS
+            String category = resultCategory(value.success, value.title, cancelled);
+            return builder.setCategory(cancelled ? Notification.CATEGORY_STATUS
                             : NotificationSettings.androidCategory(category))
                     .setContentTitle(getString(title)).setAutoCancel(true).build();
         }

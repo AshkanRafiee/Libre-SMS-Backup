@@ -1,5 +1,6 @@
 package com.ashkanrafiee.libresmsbackup;
 
+import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.content.Context;
@@ -37,16 +38,29 @@ public class ManualNotificationTest {
         }
     }
 
-    @Test public void manualResultsKeepRemindersAndPartialBackupsOutOfSuccesses() {
+    @Test public void switchBackReminderHasIndependentChannelAndSettingsAction() {
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        Notification reminder = ManualBackupService.reminder(context, ManualBackupService.SWITCH_BACK);
+        assertEquals(ManualBackupService.SWITCH_BACK, reminder.getChannelId());
+        assertNotEquals(NotificationSettings.WARNING, reminder.getChannelId());
+        assertEquals(Notification.CATEGORY_REMINDER, reminder.category);
+        assertEquals(context.getString(R.string.restricted_switch_back_title),
+                reminder.extras.getCharSequence(Notification.EXTRA_TITLE));
+        assertEquals(1, reminder.actions.length);
+        assertEquals(context.getString(R.string.restricted_switch_back_action), reminder.actions[0].title);
+        assertNotNull(reminder.contentIntent);
+        assertEquals(reminder.contentIntent, reminder.actions[0].actionIntent);
+    }
+
+    @Test public void manualResultsDependOnlyOnBackupOutcome() {
         int clean = R.string.notice_backup_complete_title;
-        assertEquals(NotificationSettings.SUCCESS, ManualBackupService.resultCategory(true, clean, false, false));
-        assertEquals(NotificationSettings.WARNING, ManualBackupService.resultCategory(true, clean, false, true));
+        assertEquals(NotificationSettings.SUCCESS, ManualBackupService.resultCategory(true, clean, false));
         assertEquals(NotificationSettings.WARNING, ManualBackupService.resultCategory(true,
-                R.string.backup_saved_with_omissions, false, false));
+                R.string.backup_saved_with_omissions, false));
         assertEquals(NotificationSettings.WARNING, ManualBackupService.resultCategory(true,
-                R.string.backup_check_access_title, false, false));
-        assertEquals(NotificationSettings.WARNING, ManualBackupService.resultCategory(false, 0, true, false));
-        assertEquals(NotificationSettings.ERROR, ManualBackupService.resultCategory(false, 0, false, true));
+                R.string.backup_check_access_title, false));
+        assertEquals(NotificationSettings.WARNING, ManualBackupService.resultCategory(false, 0, true));
+        assertEquals(NotificationSettings.ERROR, ManualBackupService.resultCategory(false, 0, false));
     }
 
     @Test public void resultsRespectLegacyAndIndependentChannelSettings() {
@@ -59,10 +73,10 @@ public class ManualNotificationTest {
             legacy.setImportance(NotificationManager.IMPORTANCE_NONE);
             assertNull(NotificationSettings.selectChannel(result, legacy));
             legacy.setImportance(NotificationManager.IMPORTANCE_LOW);
-            assertEquals(id, NotificationSettings.selectChannel(result, legacy));
+            assertEquals(result.getId(), NotificationSettings.selectChannel(result, legacy));
             legacy.setImportance(NotificationManager.IMPORTANCE_DEFAULT);
             legacy.setSound(null, null);
-            assertEquals(id, NotificationSettings.selectChannel(result, legacy));
+            assertEquals(result.getId(), NotificationSettings.selectChannel(result, legacy));
             result.setImportance(NotificationManager.IMPORTANCE_NONE);
             assertNull(NotificationSettings.selectChannel(result, legacy));
             result.setImportance(NotificationManager.IMPORTANCE_DEFAULT);
