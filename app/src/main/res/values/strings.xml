@@ -77,7 +77,6 @@
     <string name="scheduled_error_restricted_messages">scheduled backups cannot include restricted messages unless this app has special Android access</string>
     <string name="scheduled_error_password">encryption password is unavailable; open Encryption settings</string>
     <string name="scheduled_error_scope">automatic backups need at least one selected type of record</string>
-    <string name="notification_channel">Automatic backups</string>
     <string name="notification_backup_complete_title">Automatic backup complete</string>
     <string name="notification_backup_failed_title">Automatic backup needs attention</string>
     <string name="notification_backup_failed_body">Open Libre SMS Backup to check the backup settings.</string>
@@ -241,12 +240,13 @@
     </plurals>
     <string name="status_detail_error">%1$s: %2$s</string>
     <string name="notifications_menu">Notifications</string>
+    <string name="notifications_system">Android settings</string>
     <string name="notifications_title">Backup notifications</string>
     <string name="notifications_success">Successful backups</string>
     <string name="notifications_warning">Warnings</string>
     <string name="notifications_error">Errors</string>
     <string name="notifications_success_detail">A manual or scheduled backup finished successfully.</string>
-    <string name="notifications_warning_detail">Messages or attachments may be missing, or a backup may run late.</string>
+    <string name="notifications_warning_detail">A backup was canceled, may be incomplete, or may run late.</string>
     <string name="notifications_error_detail">A backup failed or was skipped.</string>
     <string name="notifications_enabled_count">%1$d of %2$d on</string>
     <string name="notifications_warning_confirm">Turn off warnings? You may miss notices about incomplete backups or scheduling problems.</string>

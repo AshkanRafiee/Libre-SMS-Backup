@@ -46,7 +46,6 @@
     <string name="schedule_month_day_hint">En los meses más cortos, la copia se ejecuta el último día de ese mes.</string>
     <string name="scheduled_error_permission">ya no se concedió el permiso de lectura</string>
     <string name="scheduled_error_password">la contraseña de cifrado no está disponible; abre los ajustes de cifrado</string>
-    <string name="notification_channel">Copias automáticas</string>
     <string name="notification_backup_complete_title">Copia automática completada</string>
     <string name="notification_backup_failed_title">La copia automática requiere atención</string>
     <string name="notification_backup_failed_body">Abre Libre SMS Backup para comprobar los ajustes de copia.</string>
@@ -239,12 +238,13 @@
     <string name="restricted_switch_back_action">Abrir Aplicaciones predeterminadas</string>
     <string name="status_detail_error">%1$s: %2$s</string>
     <string name="notifications_menu">Notificaciones</string>
+    <string name="notifications_system">Ajustes de Android</string>
     <string name="notifications_title">Notificaciones de copias de seguridad</string>
     <string name="notifications_success">Copias de seguridad correctas</string>
     <string name="notifications_warning">Advertencias</string>
     <string name="notifications_error">Errores</string>
     <string name="notifications_success_detail">Se completó correctamente una copia manual o programada.</string>
-    <string name="notifications_warning_detail">Pueden faltar mensajes o archivos adjuntos, o la copia puede retrasarse.</string>
+    <string name="notifications_warning_detail">Una copia se canceló, podría estar incompleta o podría retrasarse.</string>
     <string name="notifications_error_detail">Una copia de seguridad falló o se omitió.</string>
     <string name="notifications_enabled_count">Activas: %1$d de %2$d</string>
     <string name="notifications_warning_confirm">¿Desactivar las advertencias? Podrías perderte avisos sobre copias incompletas o problemas de programación.</string>

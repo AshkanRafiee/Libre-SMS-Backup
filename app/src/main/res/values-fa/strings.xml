@@ -46,7 +46,6 @@
     <string name="schedule_month_day_hint">در ماه‌های کوتاه‌تر، پشتیبان‌گیری در آخرین روز آن ماه انجام می‌شود.</string>
     <string name="scheduled_error_permission">مجوز خواندن دیگر داده نشده است</string>
     <string name="scheduled_error_password">رمز عبور رمزگذاری در دسترس نیست؛ تنظیمات رمزگذاری را باز کنید</string>
-    <string name="notification_channel">پشتیبان‌گیری‌های خودکار</string>
     <string name="notification_backup_complete_title">پشتیبان‌گیری خودکار کامل شد</string>
     <string name="notification_backup_failed_title">پشتیبان‌گیری خودکار به توجه نیاز دارد</string>
     <string name="notification_backup_failed_body">برای بررسی تنظیمات پشتیبان‌گیری، Libre SMS Backup را باز کنید.</string>
@@ -239,12 +238,13 @@
     <string name="restricted_switch_back_action">باز کردن برنامه‌های پیش‌فرض</string>
     <string name="status_detail_error">%1$s: %2$s</string>
     <string name="notifications_menu">اعلان‌ها</string>
+    <string name="notifications_system">تنظیمات اندروید</string>
     <string name="notifications_title">اعلان‌های پشتیبان‌گیری</string>
     <string name="notifications_success">پشتیبان‌گیری‌های موفق</string>
     <string name="notifications_warning">هشدارها</string>
     <string name="notifications_error">خطاها</string>
     <string name="notifications_success_detail">پشتیبان‌گیری دستی یا زمان‌بندی‌شده با موفقیت انجام شد.</string>
-    <string name="notifications_warning_detail">ممکن است برخی پیام‌ها یا پیوست‌ها جا بمانند یا پشتیبان‌گیری به تأخیر بیفتد.</string>
+    <string name="notifications_warning_detail">پشتیبان‌گیری لغو شده یا ممکن است ناقص باشد یا با تأخیر انجام شود.</string>
     <string name="notifications_error_detail">پشتیبان‌گیری ناموفق بود یا از آن صرف‌نظر شد.</string>
     <string name="notifications_enabled_count">%1$d از %2$d مورد روشن است</string>
     <string name="notifications_warning_confirm">هشدارها خاموش شوند؟ ممکن است از ناقص بودن نسخهٔ پشتیبان یا مشکل در زمان‌بندی باخبر نشوید.</string>

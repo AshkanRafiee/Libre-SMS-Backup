@@ -46,7 +46,6 @@
     <string name="schedule_month_day_hint">Dans les mois plus courts, la sauvegarde s\'exécute le dernier jour de ce mois.</string>
     <string name="scheduled_error_permission">l’autorisation de lecture n’est plus accordée</string>
     <string name="scheduled_error_password">mot de passe de chiffrement indisponible ; ouvrez les réglages du chiffrement</string>
-    <string name="notification_channel">Sauvegardes automatiques</string>
     <string name="notification_backup_complete_title">Sauvegarde automatique terminée</string>
     <string name="notification_backup_failed_title">La sauvegarde automatique nécessite votre attention</string>
     <string name="notification_backup_failed_body">Ouvrez Libre SMS Backup pour vérifier les paramètres de sauvegarde.</string>
@@ -239,12 +238,13 @@
     <string name="restricted_switch_back_action">Ouvrir les applications par défaut</string>
     <string name="status_detail_error">%1$s : %2$s</string>
     <string name="notifications_menu">Notifications</string>
+    <string name="notifications_system">Paramètres Android</string>
     <string name="notifications_title">Notifications de sauvegarde</string>
     <string name="notifications_success">Sauvegardes réussies</string>
     <string name="notifications_warning">Avertissements</string>
     <string name="notifications_error">Erreurs</string>
     <string name="notifications_success_detail">Une sauvegarde manuelle ou planifiée a réussi.</string>
-    <string name="notifications_warning_detail">Des messages ou pièces jointes peuvent manquer, ou une sauvegarde peut être retardée.</string>
+    <string name="notifications_warning_detail">Une sauvegarde a été annulée, risque d’être incomplète ou de démarrer en retard.</string>
     <string name="notifications_error_detail">Une sauvegarde a échoué ou a été ignorée.</string>
     <string name="notifications_enabled_count">Activées : %1$d sur %2$d</string>
     <string name="notifications_warning_confirm">Désactiver les avertissements ? Vous risquez de manquer des alertes en cas de sauvegarde incomplète ou de problème de planification.</string>

@@ -46,7 +46,6 @@
     <string name="schedule_month_day_hint">في الأشهر الأقصر، يتم تشغيل النسخة الاحتياطية في آخر يوم من ذلك الشهر.</string>
     <string name="scheduled_error_permission">لم يعد إذن القراءة ممنوحًا</string>
     <string name="scheduled_error_password">كلمة مرور التشفير غير متاحة؛ افتح إعدادات التشفير</string>
-    <string name="notification_channel">النسخ الاحتياطية التلقائية</string>
     <string name="notification_backup_complete_title">اكتملت النسخة الاحتياطية التلقائية</string>
     <string name="notification_backup_failed_title">النسخة الاحتياطية التلقائية تتطلب الانتباه</string>
     <string name="notification_backup_failed_body">افتح Libre SMS Backup للتحقق من إعدادات النسخ الاحتياطي.</string>
@@ -247,12 +246,13 @@
     <string name="restricted_switch_back_action">فتح التطبيقات الافتراضية</string>
     <string name="status_detail_error">%1$s: %2$s</string>
     <string name="notifications_menu">الإشعارات</string>
+    <string name="notifications_system">إعدادات Android</string>
     <string name="notifications_title">إشعارات النسخ الاحتياطي</string>
     <string name="notifications_success">النسخ الاحتياطية الناجحة</string>
     <string name="notifications_warning">التحذيرات</string>
     <string name="notifications_error">الأخطاء</string>
     <string name="notifications_success_detail">اكتمل النسخ الاحتياطي اليدوي أو المجدول بنجاح.</string>
-    <string name="notifications_warning_detail">قد تنقص بعض الرسائل أو المرفقات، أو قد يتأخر النسخ الاحتياطي.</string>
+    <string name="notifications_warning_detail">أُلغي النسخ الاحتياطي، أو قد يكون غير مكتمل أو قد يتأخر.</string>
     <string name="notifications_error_detail">فشل النسخ الاحتياطي أو تم تخطيه.</string>
     <string name="notifications_enabled_count">المفعّل: %1$d من %2$d</string>
     <string name="notifications_warning_confirm">هل تريد إيقاف التحذيرات؟ قد تفوتك إشعارات بشأن نسخ احتياطية غير مكتملة أو مشاكل في الجدولة.</string>

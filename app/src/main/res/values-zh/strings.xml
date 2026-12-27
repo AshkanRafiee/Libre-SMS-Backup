@@ -50,7 +50,6 @@
     <string name="schedule_month_day_hint">如果当月天数较少，备份将在该月的最后一天执行。</string>
     <string name="scheduled_error_permission">读取权限已被收回</string>
     <string name="scheduled_error_password">加密密码不可用；请打开加密设置</string>
-    <string name="notification_channel">自动备份</string>
     <string name="notification_backup_complete_title">自动备份完成</string>
     <string name="notification_backup_failed_title">自动备份需要注意</string>
     <string name="notification_backup_failed_body">请打开 Libre SMS Backup 检查备份设置。</string>
@@ -237,12 +236,13 @@
     <string name="restricted_switch_back_action">打开默认应用</string>
     <string name="status_detail_error">%1$s：%2$s</string>
     <string name="notifications_menu">通知</string>
+    <string name="notifications_system">Android 设置</string>
     <string name="notifications_title">备份通知</string>
     <string name="notifications_success">备份成功</string>
     <string name="notifications_warning">警告</string>
     <string name="notifications_error">错误</string>
     <string name="notifications_success_detail">手动备份或计划备份已成功完成。</string>
-    <string name="notifications_warning_detail">备份可能缺少部分消息或附件，也可能延迟执行。</string>
+    <string name="notifications_warning_detail">备份已取消、可能不完整或可能延迟执行。</string>
     <string name="notifications_error_detail">备份失败或已跳过。</string>
     <string name="notifications_enabled_count">已开启 %1$d 项，共 %2$d 项</string>
     <string name="notifications_warning_confirm">关闭警告？你可能会错过有关备份不完整或备份计划出现问题的通知。</string>

@@ -46,7 +46,6 @@
     <string name="schedule_month_day_hint">In kürzeren Monaten läuft die Sicherung am letzten Tag dieses Monats.</string>
     <string name="scheduled_error_permission">Leseberechtigung wurde entzogen</string>
     <string name="scheduled_error_password">Verschlüsselungspasswort nicht verfügbar; Verschlüsselungseinstellungen öffnen</string>
-    <string name="notification_channel">Automatische Backups</string>
     <string name="notification_backup_complete_title">Automatisches Backup abgeschlossen</string>
     <string name="notification_backup_failed_title">Automatisches Backup erfordert Aufmerksamkeit</string>
     <string name="notification_backup_failed_body">Öffne Libre SMS Backup, um die Backup-Einstellungen zu prüfen.</string>
@@ -239,12 +238,13 @@
     <string name="restricted_switch_back_action">Standard-Apps öffnen</string>
     <string name="status_detail_error">%1$s: %2$s</string>
     <string name="notifications_menu">Benachrichtigungen</string>
+    <string name="notifications_system">Android-Einstellungen</string>
     <string name="notifications_title">Backup-Benachrichtigungen</string>
     <string name="notifications_success">Erfolgreiche Backups</string>
     <string name="notifications_warning">Warnungen</string>
     <string name="notifications_error">Fehler</string>
     <string name="notifications_success_detail">Ein manuelles oder geplantes Backup wurde erfolgreich abgeschlossen.</string>
-    <string name="notifications_warning_detail">Nachrichten oder Anhänge könnten fehlen oder ein Backup könnte sich verzögern.</string>
+    <string name="notifications_warning_detail">Ein Backup wurde abgebrochen, ist möglicherweise unvollständig oder könnte sich verzögern.</string>
     <string name="notifications_error_detail">Ein Backup ist fehlgeschlagen oder wurde übersprungen.</string>
     <string name="notifications_enabled_count">%1$d von %2$d aktiv</string>
     <string name="notifications_warning_confirm">Warnungen deaktivieren? Du könntest Hinweise auf unvollständige Backups oder Probleme mit dem Zeitplan verpassen.</string>

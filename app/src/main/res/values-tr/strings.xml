@@ -50,7 +50,6 @@
     <string name="schedule_month_day_hint">Daha kısa süren aylarda, yedekleme o ayın son gününde çalışır.</string>
     <string name="scheduled_error_permission">okuma izni artık verilmemiş</string>
     <string name="scheduled_error_password">şifreleme parolası kullanılamıyor; Şifreleme ayarlarını açın</string>
-    <string name="notification_channel">Otomatik yedeklemeler</string>
     <string name="notification_backup_complete_title">Otomatik yedekleme tamamlandı</string>
     <string name="notification_backup_failed_title">Otomatik yedekleme için dikkat gerekiyor</string>
     <string name="notification_backup_failed_body">Yedekleme ayarlarını kontrol etmek için Libre SMS Backup uygulamasını açın.</string>
@@ -239,12 +238,13 @@
     <string name="restricted_switch_back_action">Varsayılan uygulamaları aç</string>
     <string name="status_detail_error">%1$s: %2$s</string>
     <string name="notifications_menu">Bildirimler</string>
+    <string name="notifications_system">Android ayarları</string>
     <string name="notifications_title">Yedekleme bildirimleri</string>
     <string name="notifications_success">Başarılı yedeklemeler</string>
     <string name="notifications_warning">Uyarılar</string>
     <string name="notifications_error">Hatalar</string>
     <string name="notifications_success_detail">Manuel veya zamanlanmış yedekleme başarıyla tamamlandı.</string>
-    <string name="notifications_warning_detail">Bazı mesajlar veya ekler eksik olabilir ya da yedekleme gecikebilir.</string>
+    <string name="notifications_warning_detail">Yedekleme iptal edildi, eksik olabilir veya gecikebilir.</string>
     <string name="notifications_error_detail">Yedekleme başarısız oldu veya atlandı.</string>
     <string name="notifications_enabled_count">%1$d/%2$d açık</string>
     <string name="notifications_warning_confirm">Uyarılar kapatılsın mı? Eksik yedekler veya zamanlama sorunlarıyla ilgili bildirimleri kaçırabilirsiniz.</string>
