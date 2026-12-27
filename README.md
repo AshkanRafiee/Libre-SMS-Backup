@@ -17,7 +17,7 @@
 
 Keep a copy of your SMS, available MMS, and call history in a folder you choose. Manual backups continue when you switch apps or turn off the screen. Follow progress by percentage during manual backups and while restoring records. You can cancel a manual backup from its progress notification.
 
-Under **Notifications** beside **Encryption**, choose which alerts to receive for manual and scheduled backups. Successes, warnings and errors are all on by default. The app asks before you turn off warnings or errors. Android has a separate notification channel for each, plus one for progress.
+Under **Notifications**, choose which alerts to receive for manual and scheduled backups. Successes, warnings and errors are on by default. The count shows how many alert types both the app and Android allow.
 
 ## Private by design
 
@@ -45,6 +45,6 @@ Large backups save directly to your chosen folder, including on an SD card. Rest
 
 ## Before you start
 
-Requires **Android 8.0+**. Restricted-message backups and SMS/MMS restore may temporarily require making Libre SMS Backup your default SMS app. It can’t receive MMS while it’s the default. Switch back after backup or restore. Keep warnings and errors enabled for backup reminders. Restricted-message backups pause scheduling, and RCS coverage depends on your device. See the [user guide](docs/USER-GUIDE.md) before switching phones or resetting one. Find what’s new in **About**, even offline.
+Requires **Android 8.0+**. Restricted-message backups and SMS/MMS restore may temporarily require making Libre SMS Backup your default SMS app. It can’t receive MMS while it’s the default. Switch back after backup or restore. The reminder after a manual backup has its own Android notification channel. Restricted-message backups pause scheduling, and RCS coverage depends on your device. See the [user guide](docs/USER-GUIDE.md) before switching phones or resetting one. Find what’s new in **About**, even offline.
 
 [Privacy policy](PRIVACY.md) · [GPL‑3.0 license](LICENSE) · [Report an issue](https://github.com/AshkanRafiee/Libre-SMS-Backup/issues)

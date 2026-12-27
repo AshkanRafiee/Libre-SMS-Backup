@@ -23,9 +23,9 @@ If the app reports an interruption or timeout, tap **Back up now** to start a ne
 
 ## Choose backup notifications
 
-On the home screen, tap **Notifications** beside **Encryption**. All three options are on by default and apply to both manual and scheduled backups. You can turn off **Successful backups** and still hear about problems. The app asks for confirmation before you turn off **Warnings** (such as missing attachments or scheduling delays) or **Errors** (failed or skipped backups).
+On the home screen, tap **Notifications** beside **Encryption**. All three options are on by default and apply to both manual and scheduled backups. You can turn off **Successful backups** and still hear about problems. The app asks for confirmation before you turn off **Warnings** (canceled, potentially incomplete or delayed backups) or **Errors** (failed or skipped backups).
 
-Allow notifications in Android settings. Each result type has its own notification channel. Manual backup progress uses a separate channel, silent by default. If alerts are missing after an update, check older channels too: Android settings for previous versions can still apply. You can always check the latest result on the home screen.
+The home screen counts only result types enabled in both the app and Android. Tap **Android settings** in the dialog to check notification permission and individual channels. Manual backup progress uses a separate channel, silent by default. If alerts are missing after an update, check older channels too: Android settings for previous versions can still apply. You can always check the latest result on the home screen.
 
 ## Schedule backups and manage old copies
 
@@ -61,7 +61,7 @@ While the app writes records, the percentage includes duplicates skipped and rec
 
 An MMS is reported as unrestored if its attachment data is missing or its incoming group conversation cannot be recreated. Backups can preserve group conversation information when the source phone makes it available. Keep the original archive if any messages could not be restored.
 
-**Switch back to your regular SMS app after backup or restore.** Libre SMS Backup does not handle incoming MMS while it is the default SMS app. Avoid the temporary switch when you're expecting MMS. Keep warnings and errors enabled for switch-back reminders after manual backups. The app guides you back to Android's default-app settings.
+**Switch back to your regular SMS app after backup or restore.** Libre SMS Backup does not handle incoming MMS while it is the default SMS app. Avoid the temporary switch when you're expecting MMS. The reminder after a manual backup has its own Android notification channel. Turning off backup results in the app leaves this reminder enabled as long as Android allows it. The app guides you back to Android's default-app settings.
 
 ## Display, help, and privacy
 

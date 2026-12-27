@@ -22,6 +22,8 @@ with the screen off. Neither grants internet access. Optional notifications
 show progress and results, including record counts, and let you cancel the backup.
 Progress updates are silent by default. Successful backups, warnings and errors
 each have a separate Android notification channel shared by manual and scheduled backups.
+After a manual backup, a separate notification can remind you to switch back
+to your usual SMS app if Libre SMS Backup is still the default.
 Your Android settings control what appears on the lock screen.
 
 ## Issue reports

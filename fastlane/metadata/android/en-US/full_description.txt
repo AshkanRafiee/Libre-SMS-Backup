@@ -13,4 +13,4 @@ Back up your SMS, available MMS, and call history without giving the app interne
 
 Choose a local folder to work entirely offline. Libre SMS Backup has no internet permission and does not upload files. A cloud-backed folder may sync through its own provider.
 
-Android may require Libre SMS Backup to temporarily become your default SMS app for restricted messages or SMS/MMS restore. Incoming MMS is not handled while it holds that role. Switch back after backup or restore. Keep warnings and errors enabled for backup reminders. Scheduled backups pause while restricted messages are selected. RCS support is device-dependent; compatible text restores as SMS, not as RCS.
+Android may require Libre SMS Backup to temporarily become your default SMS app for restricted messages or SMS/MMS restore. Incoming MMS is not handled while it holds that role. Switch back after backup or restore. The reminder after a manual backup has its own Android notification channel. Scheduled backups pause while restricted messages are selected. RCS support is device-dependent; compatible text restores as SMS, not as RCS.
