@@ -11,6 +11,7 @@ import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
+import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.net.Uri;
@@ -22,6 +23,10 @@ import android.os.SystemClock;
 import android.provider.Settings;
 import android.provider.Telephony;
 import android.text.InputType;
+import android.text.SpannableString;
+import android.text.Spanned;
+import android.text.style.ForegroundColorSpan;
+import android.text.style.RelativeSizeSpan;
 import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
@@ -81,6 +86,8 @@ public class MainActivity extends Activity {
     private TextView scheduleValue;
     private TextView retentionValue;
     private TextView scopeValue;
+    private TextView notificationValue;
+    private boolean compact;
     private TextView batteryBanner;
     private Switch encryptionSwitch;
     private CheckBox includeSms;
@@ -117,6 +124,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        NotificationSettings.createChannels(this);
         ManualBackupService.recover(this);
         restoreSession = (RestoreSession) getLastNonConfigurationInstance();
         if (state != null) {
@@ -194,6 +202,7 @@ public class MainActivity extends Activity {
     }
 
     private void build() {
+        compact = getResources().getConfiguration().screenHeightDp < 900;
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         applyLocaleDirection(root);
@@ -232,32 +241,32 @@ public class MainActivity extends Activity {
         logo.setContentDescription(getString(R.string.app_mark_description));
         header.addView(logo, new LinearLayout.LayoutParams(dp(44), dp(44)));
         LinearLayout name = new LinearLayout(this); name.setOrientation(LinearLayout.VERTICAL);
-        name.addView(text(getString(R.string.app_name), 22, color(R.color.text_primary)));
+        name.addView(heading(getString(R.string.app_name), 22, color(R.color.text_primary)));
         name.addView(text(getString(R.string.tagline_offline_encrypted), 12, color(R.color.muted)));
         LinearLayout.LayoutParams nameParams = new LinearLayout.LayoutParams(0, -2, 1);
         nameParams.setMarginStart(dp(10)); header.addView(name, nameParams);
-        body.addView(header, margins(0, 0, 0, 12));
+        body.addView(header, margins(0, 0, 0, 10));
 
         LinearLayout hero = new LinearLayout(this); hero.setOrientation(LinearLayout.VERTICAL);
         hero.setGravity(Gravity.CENTER_VERTICAL);
-        hero.setPadding(dp(14), dp(12), dp(14), dp(12));
+        hero.setPadding(dp(14), dp(10), dp(14), dp(10));
         hero.setBackground(gradient(new int[]{color(R.color.hero_grad_start), color(R.color.hero_grad_end)}, 22));
-        hero.addView(text(getString(R.string.hero_label), 11, color(R.color.link)));
-        status = text(getString(R.string.status_ready), 18, color(R.color.text_primary));
+        hero.addView(heading(getString(R.string.hero_label), 11, color(R.color.link)));
+        status = heading(getString(R.string.status_ready), 19, color(R.color.text_primary));
         hero.addView(status, margins(0, 2, 0, 0));
         statusDetail = text("", 12, color(R.color.subtitle));
         statusDetail.setPadding(0, dp(1), 0, dp(2)); statusDetail.setVisibility(View.GONE);
         hero.addView(statusDetail);
         progress = new ProgressBar(this); progress.setIndeterminate(true); progress.setVisibility(View.GONE);
         hero.addView(progress, new LinearLayout.LayoutParams(dp(20), dp(20)));
-        hero.addView(text(getString(R.string.hero_tagline), 12, color(R.color.subtitle)));
+        if (!compact) hero.addView(text(getString(R.string.hero_tagline), 12, color(R.color.subtitle)));
         backupButton = button(getString(R.string.backup_now), true);
         backupButton.setId(R.id.dashboard_backup);
         backupButton.setOnClickListener(v -> beginBackup());
         backupButton.setMinimumHeight(dp(ACTION_HEIGHT_DP));
         backupButton.setPadding(dp(12), dp(6), dp(12), dp(6));
         hero.addView(backupButton, margins(0, 8, 0, 0));
-        body.addView(hero, viewportCard(14));
+        body.addView(hero, viewportCard(12));
 
         batteryBanner = text("", 12, color(R.color.amber));
         batteryBanner.setBackground(rounded(color(R.color.panel), 15));
@@ -266,27 +275,35 @@ public class MainActivity extends Activity {
         batteryBanner.setVisibility(View.GONE);
         body.addView(batteryBanner, margins(0, 0, 0, 8));
 
-        body.addView(text(getString(R.string.section_settings), 11, color(R.color.subtitle)), margins(2, 0, 0, 6));
+        addSectionHeading(body, R.string.section_settings);
         folderValue = text("", 13, color(R.color.link));
-        body.addView(setting(getString(R.string.folder_title), getString(R.string.folder_subtitle), folderValue,
+        body.addView(setting(getString(R.string.folder_title), compact ? null : getString(R.string.folder_subtitle), folderValue,
                 v -> chooseBackupFolder(false, false)), viewportCard(8));
         scheduleValue = text(ScheduleManager.label(this), 13, color(R.color.link));
         retentionValue = text(retentionLabel(this), 13, color(R.color.link));
-        addTimingSettings(body);
+        addSettingPair(body, settingTile(R.string.schedule_title, R.string.schedule_subtitle, scheduleValue,
+                v -> configureSchedule()), settingTile(R.string.retention_title, R.string.retention_subtitle,
+                retentionValue, v -> retentionDialog()));
         encryptionSwitch = new Switch(this);
         encryptionSwitch.setChecked(BackupOptions.encrypted(this));
         encryptionSwitch.setOnCheckedChangeListener((button, checked) -> encryptionChanged(checked));
-        body.addView(settingToggle(getString(R.string.encryption_title),
-                getString(R.string.encryption_subtitle), encryptionSwitch), viewportCard(8));
+        notificationValue = text("", 13, color(R.color.link));
+        updateNotificationCount();
+        LinearLayout notifications = settingRow(getString(R.string.notifications_menu), notificationValue);
+        notifications.setId(R.id.dashboard_notifications);
+        notifications.addView(settingChevron(), new LinearLayout.LayoutParams(dp(16), -2));
+        makeSettingClickable(notifications, v -> notificationDialog());
+        addSettingPair(body, settingToggle(getString(R.string.encryption_title),
+                getString(R.string.encryption_subtitle), encryptionSwitch), notifications);
         scopeValue = text(scopeLabel(), 13, color(R.color.link));
         body.addView(setting(getString(R.string.scope_title), getString(R.string.scope_subtitle), scopeValue,
-                v -> chooseScope()), viewportCard(14));
+                v -> chooseScope()), viewportCard(12));
 
-        body.addView(text(getString(R.string.section_restore), 11, color(R.color.subtitle)), margins(2, 0, 0, 6));
+        addSectionHeading(body, R.string.section_restore);
         LinearLayout restoreCard = new LinearLayout(this);
         restoreCard.setOrientation(LinearLayout.VERTICAL);
         restoreCard.setGravity(Gravity.CENTER_VERTICAL);
-        restoreCard.setPadding(dp(12), dp(10), dp(12), dp(10));
+        restoreCard.setPadding(dp(12), dp(6), dp(12), dp(6));
         restoreCard.setBackground(rounded(color(R.color.panel), 16));
         restoreCard.addView(text(getString(R.string.restore_note), 12, color(R.color.amber)));
         restoreButton = button(getString(R.string.restore_button), false);
@@ -299,7 +316,7 @@ public class MainActivity extends Activity {
         restoreCard.addView(restoreButton, margins(0, 8, 0, 0));
         body.addView(restoreCard, viewportCard(0));
 
-        root.addView(buildActionDock(), margins(0, 8, 0, 0));
+        root.addView(buildActionDock(), margins(0, 12, 0, 4));
         refreshStatus(); refreshBatteryBanner();
     }
 
@@ -310,39 +327,35 @@ public class MainActivity extends Activity {
         return params;
     }
 
-    private void addTimingSettings(LinearLayout body) {
-        View schedule = settingTile(R.string.schedule_title, R.string.schedule_subtitle, scheduleValue,
-                v -> configureSchedule());
-        View retention = settingTile(R.string.retention_title, R.string.retention_subtitle, retentionValue,
-                v -> retentionDialog());
+    private void addSettingPair(LinearLayout body, View start, View end) {
         android.content.res.Configuration config = getResources().getConfiguration();
         if (config.screenWidthDp < 360 || config.fontScale > 1.15f) {
-            body.addView(schedule, viewportCard(8));
-            body.addView(retention, viewportCard(8));
+            body.addView(start, viewportCard(8));
+            body.addView(end, viewportCard(8));
             return;
         }
-        LinearLayout timing = new LinearLayout(this);
-        timing.setBaselineAligned(false);
+        LinearLayout pair = new LinearLayout(this);
+        pair.setBaselineAligned(false);
         LinearLayout.LayoutParams first = new LinearLayout.LayoutParams(0, -1, 1);
         first.setMarginEnd(dp(8));
-        timing.addView(schedule, first);
-        timing.addView(retention, new LinearLayout.LayoutParams(0, -1, 1));
-        body.addView(timing, viewportCard(8));
+        pair.addView(start, first);
+        pair.addView(end, new LinearLayout.LayoutParams(0, -1, 1));
+        body.addView(pair, viewportCard(8));
     }
 
     private LinearLayout settingTile(int title, int subtitle, TextView value, View.OnClickListener click) {
         LinearLayout tile = new LinearLayout(this);
         tile.setOrientation(LinearLayout.VERTICAL);
         tile.setGravity(Gravity.CENTER_VERTICAL);
-        tile.setPadding(dp(12), dp(8), dp(12), dp(8));
+        tile.setPadding(dp(12), dp(5), dp(12), dp(5));
         tile.setBackground(rounded(color(R.color.panel), 16));
         LinearLayout heading = new LinearLayout(this);
         heading.setGravity(Gravity.CENTER_VERTICAL);
-        heading.addView(text(getString(title), 15, color(R.color.text_primary)),
+        heading.addView(heading(getString(title), 15, color(R.color.text_primary)),
                 new LinearLayout.LayoutParams(0, -2, 1));
         heading.addView(settingChevron(), new LinearLayout.LayoutParams(dp(16), -2));
         tile.addView(heading);
-        tile.addView(text(getString(subtitle), 12, color(R.color.muted)));
+        if (!compact) tile.addView(text(getString(subtitle), 12, color(R.color.muted)));
         LinearLayout.LayoutParams valueParams = new LinearLayout.LayoutParams(-1, -2);
         valueParams.topMargin = dp(4);
         value.setGravity(Gravity.START);
@@ -367,9 +380,9 @@ public class MainActivity extends Activity {
         action.setId(id);
         action.setGravity(Gravity.CENTER);
         action.setMinimumHeight(dp(ACTION_HEIGHT_DP));
-        action.setPadding(dp(8), dp(3), dp(8), dp(3));
+        action.setPadding(dp(8), dp(8), dp(8), dp(8));
         action.setCompoundDrawablesRelativeWithIntrinsicBounds(0, icon, 0, 0);
-        action.setCompoundDrawablePadding(dp(2));
+        action.setCompoundDrawablePadding(dp(3));
         int accent = color(R.color.link);
         action.setCompoundDrawableTintList(ColorStateList.valueOf(accent));
         int ripple = (accent & 0x00ffffff) | 0x26000000;
@@ -385,6 +398,20 @@ public class MainActivity extends Activity {
         TextView view = new TextView(this); view.setText(value); view.setTextSize(size); view.setTextColor(textColor);
         view.setTextDirection(View.TEXT_DIRECTION_LOCALE);
         return view;
+    }
+
+    private TextView heading(String value, float size, int color) {
+        TextView view = text(value, size, color);
+        view.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);
+        view.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        return view;
+    }
+
+    private void addSectionHeading(LinearLayout body, int title) {
+        TextView view = heading(getString(title), 11, color(R.color.subtitle));
+        view.setLetterSpacing(.06f);
+        if (Build.VERSION.SDK_INT >= 28) view.setAccessibilityHeading(true);
+        body.addView(view, margins(2, 0, 0, 4));
     }
 
     private boolean isRtl() {
@@ -415,6 +442,7 @@ public class MainActivity extends Activity {
 
     private Button button(String value, boolean primary) {
         Button button = new Button(this); button.setText(value); button.setTextSize(14); button.setAllCaps(false);
+        button.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         button.setTextDirection(View.TEXT_DIRECTION_LOCALE);
         // Keep the primary label readable on both palettes; some DeviceDefault dark themes
         // otherwise apply their own disabled/contrast ColorStateList to a custom background.
@@ -1182,6 +1210,62 @@ public class MainActivity extends Activity {
                 }).show();
     }
 
+    private void updateNotificationCount() {
+        String[] keys = {NotificationSettings.SUCCESS, NotificationSettings.WARNING, NotificationSettings.ERROR};
+        int count = 0;
+        for (String key : keys) if (NotificationSettings.enabled(this, key)) count++;
+        notificationValue.setText(getString(R.string.notifications_enabled_count, count, keys.length));
+    }
+
+    private void notificationDialog() {
+        LinearLayout options = new LinearLayout(this);
+        options.setOrientation(LinearLayout.VERTICAL);
+        applyLocaleDirection(options);
+        options.addView(notificationSwitch(NotificationSettings.SUCCESS, R.string.notifications_success,
+                R.string.notifications_success_detail, 0));
+        options.addView(notificationSwitch(NotificationSettings.WARNING, R.string.notifications_warning,
+                R.string.notifications_warning_detail, R.string.notifications_warning_confirm));
+        options.addView(notificationSwitch(NotificationSettings.ERROR, R.string.notifications_error,
+                R.string.notifications_error_detail, R.string.notifications_error_confirm));
+        ScrollView scroll = new ScrollView(this);
+        scroll.setVerticalScrollBarEnabled(false);
+        scroll.addView(options);
+        new AlertDialog.Builder(this).setTitle(R.string.notifications_title).setView(scroll)
+                .setPositiveButton(android.R.string.ok, null).show();
+    }
+
+    private Switch notificationSwitch(String key, int title, int detail, int confirmation) {
+        Switch toggle = new Switch(this);
+        String name = getString(title);
+        SpannableString label = new SpannableString(name + "\n" + getString(detail));
+        int start = name.length() + 1;
+        label.setSpan(new RelativeSizeSpan(.85f), start, label.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        label.setSpan(new ForegroundColorSpan(color(R.color.subtitle)), start, label.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        toggle.setText(label);
+        toggle.setTextColor(color(R.color.text_primary));
+        toggle.setTextSize(16);
+        toggle.setSwitchPadding(dp(12));
+        toggle.setPadding(dp(24), dp(12), dp(24), dp(12));
+        toggle.setChecked(NotificationSettings.enabled(this, key));
+        toggle.setOnCheckedChangeListener((button, enabled) -> {
+            if (enabled == NotificationSettings.enabled(this, key)) return;
+            if (enabled || confirmation == 0) {
+                NotificationSettings.setEnabled(this, key, enabled);
+                updateNotificationCount();
+                return;
+            }
+            button.setChecked(true);
+            new AlertDialog.Builder(this).setMessage(confirmation)
+                    .setNegativeButton(R.string.notifications_keep, null)
+                    .setPositiveButton(R.string.notifications_disable, (dialog, which) -> {
+                        NotificationSettings.setEnabled(this, key, false);
+                        button.setChecked(false);
+                        updateNotificationCount();
+                    }).show();
+        });
+        return toggle;
+    }
+
     private void showDisplayMenu() {
         final AlertDialog[] menu = new AlertDialog[1];
         LinearLayout content = new LinearLayout(this);
@@ -1281,7 +1365,7 @@ public class MainActivity extends Activity {
     }
 
     private LinearLayout setting(String title, String subtitle, TextView value, View.OnClickListener click) {
-        LinearLayout box = settingRow(title, subtitle);
+        LinearLayout box = settingRow(title, subtitle == null ? null : text(subtitle, 12, color(R.color.muted)));
         value.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
         value.setMaxLines(2);
         value.setEllipsize(TextUtils.TruncateAt.END);
@@ -1307,13 +1391,14 @@ public class MainActivity extends Activity {
     }
 
     private LinearLayout settingToggle(String title, String subtitle, Switch toggle) {
-        LinearLayout box = settingRow(title, subtitle);
+        LinearLayout box = settingRow(title, text(subtitle, 12, color(R.color.muted)));
+        box.setPaddingRelative(dp(10), dp(5), dp(4), dp(5));
         toggle.setContentDescription(title);
-        box.addView(toggle, new LinearLayout.LayoutParams(dp(56), dp(48)));
+        box.addView(toggle, new LinearLayout.LayoutParams(dp(48), dp(48)));
         return box;
     }
 
-    private LinearLayout settingRow(String title, String subtitle) {
+    private LinearLayout settingRow(String title, TextView subtitle) {
         LinearLayout box = new LinearLayout(this);
         box.setGravity(Gravity.CENTER_VERTICAL);
         box.setMinimumHeight(dp(48));
@@ -1321,8 +1406,11 @@ public class MainActivity extends Activity {
         box.setBackground(rounded(color(R.color.panel), 16));
         LinearLayout words = new LinearLayout(this);
         words.setOrientation(LinearLayout.VERTICAL);
-        words.addView(text(title, 15, color(R.color.text_primary)));
-        words.addView(text(subtitle, 12, color(R.color.muted)));
+        words.addView(heading(title, 15, color(R.color.text_primary)));
+        if (subtitle != null) {
+            subtitle.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);
+            words.addView(subtitle);
+        }
         LinearLayout.LayoutParams label = new LinearLayout.LayoutParams(0, -2, 2);
         label.setMarginEnd(dp(8));
         box.addView(words, label);

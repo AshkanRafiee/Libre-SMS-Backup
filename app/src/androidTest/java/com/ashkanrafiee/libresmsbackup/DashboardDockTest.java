@@ -17,12 +17,15 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewParent;
 import android.view.accessibility.AccessibilityNodeInfo;
+import android.view.inspector.WindowInspector;
 import android.widget.Button;
 import android.widget.ScrollView;
+import android.widget.Switch;
 
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import java.util.concurrent.FutureTask;
+import java.util.ArrayList;
 
 import junit.framework.TestCase;
 
@@ -57,6 +60,7 @@ public class DashboardDockTest extends TestCase {
             }
             Button display = assertDockButton(dock, R.id.dashboard_display, R.string.footer_display);
             Button about = assertDockButton(dock, R.id.dashboard_about, R.string.footer_about);
+            assertEquals(display.getHeight(), about.getHeight());
             // An odd number of available pixels can split unevenly by one pixel.
             assertTrue("Dock buttons should share the width equally",
                     Math.abs(display.getMeasuredWidth() - about.getMeasuredWidth()) <= 1);
@@ -79,7 +83,7 @@ public class DashboardDockTest extends TestCase {
                 String name = action.getResources().getResourceEntryName(id);
                 assertTrue(name + " should measure at least 52dp high",
                         action.getMeasuredHeight() >= minHeight);
-                if (defaultEnglish) {
+                if (defaultEnglish && id == R.id.dashboard_restore) {
                     assertEquals(name + " should match the Backup button height",
                             backupHeight, action.getMeasuredHeight());
                 }
@@ -95,6 +99,61 @@ public class DashboardDockTest extends TestCase {
         } finally {
             instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);
         }
+    }
+
+    public void testNotificationChoicesConfirmBeforeMutingWarningsAndErrors() throws Exception {
+        if (Build.VERSION.SDK_INT < 29) return;
+        String[] keys = {NotificationSettings.SUCCESS, NotificationSettings.WARNING, NotificationSettings.ERROR};
+        int[] titles = {R.string.notifications_success, R.string.notifications_warning, R.string.notifications_error};
+        android.content.SharedPreferences prefs = activity.getSharedPreferences("notification_settings", Context.MODE_PRIVATE);
+        java.util.Map<String, ?> original = prefs.getAll();
+        try {
+            for (String key : keys) prefs.edit().remove(key).apply();
+            click(R.id.dashboard_notifications);
+            for (int i = 0; i < keys.length; i++) {
+                String key = keys[i];
+                int title = titles[i];
+                assertTrue(NotificationSettings.enabled(activity, key));
+                clickChoice(title, true);
+                if (i > 0) {
+                    assertTrue(NotificationSettings.enabled(activity, key));
+                    clickChoice(R.string.notifications_keep, false);
+                    assertTrue(NotificationSettings.enabled(activity, key));
+                    clickChoice(title, true);
+                    clickChoice(R.string.notifications_disable, false);
+                }
+                assertFalse(NotificationSettings.enabled(activity, key));
+                clickChoice(title, false);
+                assertTrue(NotificationSettings.enabled(activity, key));
+            }
+        } finally {
+            android.content.SharedPreferences.Editor restore = prefs.edit();
+            for (String key : keys) {
+                if (original.containsKey(key)) restore.putBoolean(key, (Boolean) original.get(key));
+                else restore.remove(key);
+            }
+            assertTrue(restore.commit());
+        }
+    }
+
+    @android.annotation.TargetApi(29)
+    private void clickChoice(int label, boolean checked) throws Exception {
+        instrumentation.waitForIdleSync();
+        onMain(() -> {
+            for (View root : WindowInspector.getGlobalWindowViews()) {
+                if (!root.isShown() || root == activity.getWindow().getDecorView()) continue;
+                ArrayList<View> matches = new ArrayList<>();
+                root.findViewsWithText(matches, activity.getString(label), View.FIND_VIEWS_WITH_TEXT);
+                for (View view : matches) {
+                    if (view instanceof Switch) assertEquals(checked, ((Switch) view).isChecked());
+                    else if (!(view instanceof Button)) continue;
+                    view.performClick();
+                    return;
+                }
+            }
+            fail("Missing dialog control: " + activity.getString(label));
+        });
+        instrumentation.waitForIdleSync();
     }
 
     public void testAboutButtonOpensAboutActivity() throws Exception {
@@ -120,6 +179,10 @@ public class DashboardDockTest extends TestCase {
         assertEquals(label, button.getText().toString());
         Drawable[] drawables = button.getCompoundDrawables();
         assertNotNull(label + " should have a compound drawable above the text", drawables[1]);
+        int padding = Math.round(8 * button.getResources().getDisplayMetrics().density);
+        assertTrue(button.getPaddingTop() >= padding && button.getPaddingBottom() >= padding);
+        assertTrue(label + " icon and text must fit", button.getHeight() >= button.getCompoundPaddingTop()
+                + button.getLayout().getHeight() + button.getCompoundPaddingBottom());
         assertTrue(label + " should have no compound drawable beside or below the text",
                 drawables[0] == null && drawables[2] == null && drawables[3] == null);
         int minTouchWidth = Math.round(48 * button.getResources().getDisplayMetrics().density);

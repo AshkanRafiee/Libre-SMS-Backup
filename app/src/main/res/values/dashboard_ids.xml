@@ -2,6 +2,7 @@
     <item type="id" name="dashboard_scroll" />
     <item type="id" name="dashboard_backup" />
     <item type="id" name="dashboard_restore" />
+    <item type="id" name="dashboard_notifications" />
     <item type="id" name="dashboard_action_dock" />
     <item type="id" name="dashboard_display" />
     <item type="id" name="dashboard_about" />
