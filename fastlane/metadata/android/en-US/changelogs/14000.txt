@@ -1,0 +1,3 @@
+Silence successful backups while keeping warnings and errors on. Open Notifications next to Encryption to choose which alerts you receive. All three are on by default. The app asks before turning off warnings or errors. Manual backup progress stays separate.
+
+Updated the app icon, improved contrast and gave the Display and About buttons more space.
