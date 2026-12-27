@@ -21,7 +21,6 @@
     <string name="folder_not_selected">尚未选择</string>
     <string name="folder_selected">已选择</string>
     <string name="encryption_title">加密</string>
-    <string name="encryption_subtitle">使用密码保护已保存的存档</string>
     <string name="encryption_disable_title">关闭加密？</string>
     <string name="encryption_disable_message">之后的手动和计划备份将无需密码即可读取。之前的加密备份仍可使用各自的密码恢复。</string>
     <string name="encryption_disable_action">关闭</string>

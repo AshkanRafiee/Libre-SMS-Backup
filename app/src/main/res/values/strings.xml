@@ -25,7 +25,7 @@
     <string name="folder_not_selected">Not selected</string>
     <string name="folder_selected">Selected</string>
     <string name="encryption_title">Encryption</string>
-    <string name="encryption_subtitle">Protect saved archives with one password</string>
+    <string name="encryption_subtitle" translatable="false">AES-256</string>
     <string name="encryption_disable_title">Turn off encryption?</string>
     <string name="encryption_disable_message">The next manual and scheduled backups will be readable without a password. Existing encrypted backups can still be restored with their passwords.</string>
     <string name="encryption_disable_action">Turn off</string>

@@ -21,7 +21,6 @@
     <string name="folder_not_selected">غير محدَّد</string>
     <string name="folder_selected">محدَّد</string>
     <string name="encryption_title">التشفير</string>
-    <string name="encryption_subtitle">حماية الأرشيفات المحفوظة بكلمة مرور</string>
     <string name="encryption_disable_title">إيقاف التشفير؟</string>
     <string name="encryption_disable_message">ستكون النسخ اليدوية والمجدولة التالية قابلة للقراءة دون كلمة مرور. يمكن استعادة النسخ المشفّرة السابقة باستخدام كلمات مرورها.</string>
     <string name="encryption_disable_action">إيقاف التشفير</string>

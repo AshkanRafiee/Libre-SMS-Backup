@@ -21,7 +21,6 @@
     <string name="folder_not_selected">Non sélectionné</string>
     <string name="folder_selected">Sélectionné</string>
     <string name="encryption_title">Chiffrement</string>
-    <string name="encryption_subtitle">Protéger les archives avec un mot de passe</string>
     <string name="encryption_disable_title">Désactiver le chiffrement ?</string>
     <string name="encryption_disable_message">Les prochaines sauvegardes manuelles et planifiées seront lisibles sans mot de passe. Les sauvegardes chiffrées précédentes restent restaurables avec leur mot de passe.</string>
     <string name="encryption_disable_action">Désactiver</string>

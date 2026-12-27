@@ -21,7 +21,6 @@
     <string name="folder_not_selected">Nicht ausgewählt</string>
     <string name="folder_selected">Ausgewählt</string>
     <string name="encryption_title">Verschlüsselung</string>
-    <string name="encryption_subtitle">Gespeicherte Archive mit einem Passwort schützen</string>
     <string name="encryption_disable_title">Verschlüsselung deaktivieren?</string>
     <string name="encryption_disable_message">Die nächsten manuellen und geplanten Backups sind ohne Passwort lesbar. Frühere verschlüsselte Backups können weiterhin mit ihrem Passwort wiederhergestellt werden.</string>
     <string name="encryption_disable_action">Deaktivieren</string>

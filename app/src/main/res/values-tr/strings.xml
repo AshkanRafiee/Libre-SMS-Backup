@@ -21,7 +21,6 @@
     <string name="folder_not_selected">Seçilmedi</string>
     <string name="folder_selected">Seçildi</string>
     <string name="encryption_title">Şifreleme</string>
-    <string name="encryption_subtitle">Kayıtlı arşivleri parolayla koru</string>
     <string name="encryption_disable_title">Şifreleme kapatılsın mı?</string>
     <string name="encryption_disable_message">Sonraki manuel ve zamanlanmış yedekler parola olmadan okunabilir. Önceki şifreli yedekler kendi parolalarıyla geri yüklenebilir.</string>
     <string name="encryption_disable_action">Kapat</string>

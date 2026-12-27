@@ -21,7 +21,6 @@
     <string name="folder_not_selected">No seleccionada</string>
     <string name="folder_selected">Seleccionada</string>
     <string name="encryption_title">Cifrado</string>
-    <string name="encryption_subtitle">Proteger archivos guardados con una contraseña</string>
     <string name="encryption_disable_title">¿Desactivar el cifrado?</string>
     <string name="encryption_disable_message">Las próximas copias manuales y programadas se podrán leer sin contraseña. Las copias cifradas anteriores seguirán restaurándose con sus contraseñas.</string>
     <string name="encryption_disable_action">Desactivar</string>
