@@ -1,6 +1,8 @@
 package com.ashkanrafiee.libresmsbackup;
 
 import android.Manifest;
+import android.app.AlarmManager;
+import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.content.Context;
@@ -29,6 +31,25 @@ final class NotificationSettings {
 
     static void setEnabled(Context context, String key, boolean enabled) {
         prefs(context).edit().putBoolean(key, enabled).apply();
+        if (!WARNING.equals(key)) return;
+        if (!enabled) {
+            ScheduledBackupReceiver.cancelExactAlarmNotification(context);
+        } else if (Build.VERSION.SDK_INT >= 31 && ScheduleManager.enabled(context)
+                && ScheduleManager.mode(context) != ScheduleManager.OFF) {
+            try {
+                AlarmManager alarms = context.getSystemService(AlarmManager.class);
+                if (alarms != null && !alarms.canScheduleExactAlarms())
+                    ScheduledBackupReceiver.notifyExactAlarmNeeded(context);
+            } catch (RuntimeException ignored) { } // Scheduling will retry the warning.
+        }
+    }
+
+    static String androidCategory(String key) {
+        switch (key) {
+            case ERROR: return Notification.CATEGORY_ERROR;
+            case WARNING: return Notification.CATEGORY_REMINDER;
+            default: return Notification.CATEGORY_STATUS;
+        }
     }
 
     static void createChannels(Context context) {

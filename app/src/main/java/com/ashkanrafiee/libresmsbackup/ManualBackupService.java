@@ -343,7 +343,8 @@ public final class ManualBackupService extends Service {
     private void notifyProgress(State value) {
         try {
             NotificationManager manager = getSystemService(NotificationManager.class);
-            if (manager != null && manager.areNotificationsEnabled())
+            if (manager != null && manager.areNotificationsEnabled()
+                    && NotificationSettings.selectChannel(manager.getNotificationChannel(NotificationSettings.PROGRESS), null) != null)
                 manager.notify(PROGRESS, notification(value, NotificationSettings.PROGRESS, false, false));
         } catch (RuntimeException ignored) { }
     }
@@ -357,8 +358,12 @@ public final class ManualBackupService extends Service {
             String channel = NotificationSettings.resultChannel(this, manager, category, true);
             if (channel == null) return;
             // A plain user cancellation remains a quiet progress update.
-            if (cancelled && !switchBack) channel = NotificationSettings.PROGRESS;
-            manager.notify(cancelled && !switchBack ? NotificationSettings.PROGRESS : category,
+            boolean quiet = cancelled && !switchBack;
+            if (quiet) {
+                channel = NotificationSettings.selectChannel(manager.getNotificationChannel(NotificationSettings.PROGRESS), null);
+                if (channel == null) return;
+            }
+            manager.notify(quiet ? NotificationSettings.PROGRESS : category,
                     RESULT, notification(value, channel, cancelled, switchBack));
         } catch (RuntimeException ignored) { } // Notification failure must not invalidate an archive.
     }
@@ -389,7 +394,10 @@ public final class ManualBackupService extends Service {
             int title = R.string.manual_backup_failed;
             if (value.success) title = value.title;
             else if (cancelled) title = R.string.status_manual_backup;
-            return builder.setContentTitle(getString(title)).setAutoCancel(true).build();
+            String category = resultCategory(value.success, value.title, cancelled, switchBack);
+            return builder.setCategory(cancelled && !switchBack ? Notification.CATEGORY_STATUS
+                            : NotificationSettings.androidCategory(category))
+                    .setContentTitle(getString(title)).setAutoCancel(true).build();
         }
         if (Build.VERSION.SDK_INT >= 31) builder.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE);
         if (value.cancellable) {
@@ -397,7 +405,8 @@ public final class ManualBackupService extends Service {
             builder.addAction(new Notification.Action.Builder(null, getString(R.string.action_cancel),
                     PendingIntent.getService(this, PROGRESS, cancel, PendingIntent.FLAG_IMMUTABLE)).build());
         }
-        return builder.setContentTitle(getString(R.string.status_manual_backup)).setOngoing(true)
+        return builder.setCategory(Notification.CATEGORY_PROGRESS)
+                .setContentTitle(getString(R.string.status_manual_backup)).setOngoing(true)
                 .setOnlyAlertOnce(true).setProgress(100, percent(value.completed, value.total, true), value.total <= 0).build();
     }
 }

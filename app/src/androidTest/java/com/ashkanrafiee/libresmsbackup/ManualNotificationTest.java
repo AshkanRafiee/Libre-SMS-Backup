@@ -16,6 +16,9 @@ public class ManualNotificationTest {
     @Test public void resultPreferencesDefaultOnAndPersistIndependently() {
         Context target = InstrumentationRegistry.getInstrumentation().getTargetContext();
         Context context = new ContextWrapper(target) {
+            @Override public Object getSystemService(String name) {
+                return Context.NOTIFICATION_SERVICE.equals(name) ? null : super.getSystemService(name);
+            }
             @Override public SharedPreferences getSharedPreferences(String name, int mode) {
                 return super.getSharedPreferences("test_notifications", mode);
             }

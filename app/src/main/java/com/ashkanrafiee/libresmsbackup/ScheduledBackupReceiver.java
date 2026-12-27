@@ -27,8 +27,8 @@ public final class ScheduledBackupReceiver extends BroadcastReceiver {
     static final String ACTION_SCOPE = "scope";
     static final String ACTION_RESTRICTED_MESSAGES = "restricted_messages";
     static final String ACTION_EXACT_ALARM = "exact_alarm";
-    private static final int NOTIFICATION_RESULT = 402;
-    private static final int NOTIFICATION_EXACT_ALARM = 403;
+    static final int NOTIFICATION_RESULT = 402;
+    static final int NOTIFICATION_EXACT_ALARM = 403;
     private static final Object RUN_LOCK = new Object();
 
     @Override public void onReceive(Context context, Intent intent) {
@@ -165,7 +165,7 @@ public final class ScheduledBackupReceiver extends BroadcastReceiver {
             if (manager == null) return;
             String channel = NotificationSettings.resultChannel(context, manager, category, false);
             if (channel == null) return;
-            Notification notification = buildResultNotification(context, channel, id, title, message, action);
+            Notification notification = buildResultNotification(context, channel, category, id, title, message, action);
             if (id == NOTIFICATION_EXACT_ALARM) manager.notify(id, notification);
             else manager.notify(category, id, notification);
         } catch (RuntimeException ignored) { } // Notification failure must not interrupt scheduling or retention.
@@ -175,11 +175,12 @@ public final class ScheduledBackupReceiver extends BroadcastReceiver {
         return new Intent().setClassName(context, context.getPackageName() + ".BackupNotification");
     }
 
-    static Notification buildResultNotification(Context context, String channel, int id,
+    static Notification buildResultNotification(Context context, String channel, String category, int id,
                                                 int title, String message, String action) {
         Intent open = notificationIntent(context).setAction(action);
         if (action != null) open.putExtra(EXTRA_NOTIFICATION_ACTION, action);
         return new Notification.Builder(context, channel)
+                .setCategory(NotificationSettings.androidCategory(category))
                 .setSmallIcon(R.drawable.ic_backup_notification).setContentTitle(context.getString(title))
                 .setContentText(message).setStyle(new Notification.BigTextStyle().bigText(message))
                 .setAutoCancel(true).setContentIntent(PendingIntent.getActivity(context, id,

@@ -26,6 +26,9 @@ import java.util.Arrays;
 
 import junit.framework.TestCase;
 
+import static com.ashkanrafiee.libresmsbackup.ScheduledBackupReceiver.NOTIFICATION_EXACT_ALARM;
+import static com.ashkanrafiee.libresmsbackup.ScheduledBackupReceiver.NOTIFICATION_RESULT;
+
 public class ScheduledBackupResultTest extends TestCase {
     public void testUnavailableMmsKeepsPreviousBackupsAndWarns() throws Exception {
         withProvider(false, (context, provider, manager) -> {
@@ -51,18 +54,37 @@ public class ScheduledBackupResultTest extends TestCase {
             NotificationSettings.setEnabled(context, NotificationSettings.ERROR, false);
             provider.mmsUnavailable = true;
             ScheduledBackupReceiver.runOnce(context);
-            assertPosted(manager, 402, NotificationSettings.WARNING, context.getString(R.string.backup_check_access_title),
+            assertPosted(manager, NOTIFICATION_RESULT, NotificationSettings.WARNING, context.getString(R.string.backup_check_access_title),
                     context.getString(R.string.backup_check_access_detail));
             provider.mmsUnavailable = false;
             ScheduledBackupReceiver.runOnce(context);
             assertEquals(2, provider.published);
             assertEquals(1, provider.retentionScans);
             ScheduledBackupReceiver.notifyExactAlarmNeeded(context);
-            assertPosted(manager, 403, null, context.getString(R.string.notification_backup_failed_title),
+            assertPosted(manager, NOTIFICATION_EXACT_ALARM, null, context.getString(R.string.notification_backup_failed_title),
                     context.getString(R.string.schedule_exact_needed));
             for (StatusBarNotification active : manager.getActiveNotifications()) {
-                if (active.getId() == 402) assertEquals(NotificationSettings.WARNING, active.getTag());
+                if (active.getId() == NOTIFICATION_RESULT) assertEquals(NotificationSettings.WARNING, active.getTag());
             }
+        });
+    }
+
+    public void testWarningMuteCancelsExactAlarmAndAllowsFutureReminders() throws Exception {
+        withProvider(true, (context, provider, manager) -> {
+            String title = context.getString(R.string.notification_backup_failed_title);
+            String message = context.getString(R.string.schedule_exact_needed);
+            ScheduledBackupReceiver.notifyExactAlarmNeeded(context);
+            assertPosted(manager, NOTIFICATION_EXACT_ALARM, null, title, message);
+            NotificationSettings.setEnabled(context, NotificationSettings.WARNING, false);
+            assertNull(NotificationSettings.resultChannel(context, manager, NotificationSettings.WARNING, false));
+            long deadline = android.os.SystemClock.elapsedRealtime() + 2500;
+            while (Arrays.stream(manager.getActiveNotifications()).anyMatch(n -> n.getId() == NOTIFICATION_EXACT_ALARM)) {
+                if (android.os.SystemClock.elapsedRealtime() >= deadline) fail("Muted reminder still visible");
+                android.os.SystemClock.sleep(50);
+            }
+            NotificationSettings.setEnabled(context, NotificationSettings.WARNING, true);
+            ScheduledBackupReceiver.notifyExactAlarmNeeded(context);
+            assertPosted(manager, NOTIFICATION_EXACT_ALARM, null, title, message);
         });
     }
 
@@ -210,9 +232,9 @@ public class ScheduledBackupResultTest extends TestCase {
             scenario.run(context, provider, manager);
         } finally {
             if (manager != null) {
-                manager.cancel(NotificationSettings.SUCCESS, 402);
-                manager.cancel(NotificationSettings.WARNING, 402);
-                manager.cancel(NotificationSettings.ERROR, 402);
+                manager.cancel(NotificationSettings.SUCCESS, NOTIFICATION_RESULT);
+                manager.cancel(NotificationSettings.WARNING, NOTIFICATION_RESULT);
+                manager.cancel(NotificationSettings.ERROR, NOTIFICATION_RESULT);
                 ScheduledBackupReceiver.cancelExactAlarmNotification(context);
             }
             target.deleteSharedPreferences(prefix + "notification_settings");
@@ -232,7 +254,7 @@ public class ScheduledBackupResultTest extends TestCase {
         assertEquals(0, provider.published);
         assertEquals(1, provider.deleted);
         assertEquals(0, provider.retentionScans);
-        if (manager != null) assertPosted(manager, 402, NotificationSettings.ERROR,
+        if (manager != null) assertPosted(manager, NOTIFICATION_RESULT, NotificationSettings.ERROR,
                 context.getString(R.string.notification_backup_failed_title), failure);
 
         provider.wideRecord = false;
@@ -244,7 +266,7 @@ public class ScheduledBackupResultTest extends TestCase {
         assertEquals("scheduled export should visit the MMS only once", 1, provider.mmsVisits);
         assertEquals(1, provider.published);
         assertEquals(0, provider.retentionScans);
-        if (manager != null) assertPosted(manager, 402, NotificationSettings.WARNING, context.getString(R.string.backup_saved_with_omissions),
+        if (manager != null) assertPosted(manager, NOTIFICATION_RESULT, NotificationSettings.WARNING, context.getString(R.string.backup_saved_with_omissions),
                 BackupSummaryFormatter.omittedAttachments(context, 1));
 
         provider.missingAttachment = false;
@@ -253,9 +275,9 @@ public class ScheduledBackupResultTest extends TestCase {
         assertEquals(2, provider.published);
         assertEquals(1, provider.retentionScans);
         if (manager != null) {
-            assertPosted(manager, 402, NotificationSettings.SUCCESS,
+            assertPosted(manager, NOTIFICATION_RESULT, NotificationSettings.SUCCESS,
                     context.getString(R.string.notification_backup_complete_title), BackupSummaryFormatter.format(context, 1, 0, 0, 0));
-            assertPosted(manager, 402, NotificationSettings.WARNING, context.getString(R.string.backup_saved_with_omissions),
+            assertPosted(manager, NOTIFICATION_RESULT, NotificationSettings.WARNING, context.getString(R.string.backup_saved_with_omissions),
                     BackupSummaryFormatter.omittedAttachments(context, 1));
         }
     }
@@ -268,7 +290,13 @@ public class ScheduledBackupResultTest extends TestCase {
                 Bundle extras = active.getNotification().extras;
                 if (active.getId() == id && java.util.Objects.equals(tag, active.getTag())
                         && title.equals(String.valueOf(extras.getCharSequence(Notification.EXTRA_TITLE)))
-                        && String.valueOf(extras.getCharSequence(Notification.EXTRA_BIG_TEXT)).contains(message)) return;
+                        && String.valueOf(extras.getCharSequence(Notification.EXTRA_BIG_TEXT)).contains(message)) {
+                    String expected = NotificationSettings.ERROR.equals(tag) ? Notification.CATEGORY_ERROR
+                            : NotificationSettings.SUCCESS.equals(tag) ? Notification.CATEGORY_STATUS
+                            : Notification.CATEGORY_REMINDER;
+                    assertEquals(expected, active.getNotification().category);
+                    return;
+                }
             }
             android.os.SystemClock.sleep(50);
         } while (android.os.SystemClock.elapsedRealtime() < deadline);
