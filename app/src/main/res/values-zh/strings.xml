@@ -237,4 +237,17 @@
     <string name="restricted_switch_back_message">Libre SMS Backup 仍是默认短信应用。继续打开 Android 的默认应用页面，然后重新选择常用的短信应用。</string>
     <string name="restricted_switch_back_action">打开默认应用</string>
     <string name="status_detail_error">%1$s：%2$s</string>
+    <string name="notifications_menu">通知</string>
+    <string name="notifications_title">备份通知</string>
+    <string name="notifications_success">备份成功</string>
+    <string name="notifications_warning">警告</string>
+    <string name="notifications_error">错误</string>
+    <string name="notifications_success_detail">手动备份或计划备份已成功完成。</string>
+    <string name="notifications_warning_detail">备份可能缺少部分消息或附件，也可能延迟执行。</string>
+    <string name="notifications_error_detail">备份失败或已跳过。</string>
+    <string name="notifications_enabled_count">已开启 %1$d 项，共 %2$d 项</string>
+    <string name="notifications_warning_confirm">关闭警告？你可能会错过有关备份不完整或备份计划出现问题的通知。</string>
+    <string name="notifications_error_confirm">关闭错误提醒？备份失败或被跳过时，你可能无法及时得知。</string>
+    <string name="notifications_disable">关闭</string>
+    <string name="notifications_keep">保持开启</string>
 </resources>
