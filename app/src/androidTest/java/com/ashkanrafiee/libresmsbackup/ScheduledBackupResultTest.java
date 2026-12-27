@@ -45,6 +45,27 @@ public class ScheduledBackupResultTest extends TestCase {
         withProvider(true, ScheduledBackupResultTest::exerciseSchedule);
     }
 
+    public void testMutedSuccessStillPostsAccessWarningAndRecordsCleanBackup() throws Exception {
+        withProvider(true, (context, provider, manager) -> {
+            NotificationSettings.setEnabled(context, NotificationSettings.SUCCESS, false);
+            NotificationSettings.setEnabled(context, NotificationSettings.ERROR, false);
+            provider.mmsUnavailable = true;
+            ScheduledBackupReceiver.runOnce(context);
+            assertPosted(manager, 402, NotificationSettings.WARNING, context.getString(R.string.backup_check_access_title),
+                    context.getString(R.string.backup_check_access_detail));
+            provider.mmsUnavailable = false;
+            ScheduledBackupReceiver.runOnce(context);
+            assertEquals(2, provider.published);
+            assertEquals(1, provider.retentionScans);
+            ScheduledBackupReceiver.notifyExactAlarmNeeded(context);
+            assertPosted(manager, 403, null, context.getString(R.string.notification_backup_failed_title),
+                    context.getString(R.string.schedule_exact_needed));
+            for (StatusBarNotification active : manager.getActiveNotifications()) {
+                if (active.getId() == 402) assertEquals(NotificationSettings.WARNING, active.getTag());
+            }
+        });
+    }
+
     public void testStopDuringVerificationOrRenameRollsBackWithoutRetention() throws Exception {
         withProvider(false, (context, provider, manager) -> {
             SharedPreferences schedule = ScheduleManager.prefs(context);
@@ -188,7 +209,13 @@ public class ScheduledBackupResultTest extends TestCase {
             BackupOptions.setIncludeCalls(context, false);
             scenario.run(context, provider, manager);
         } finally {
-            if (manager != null) manager.cancel(402);
+            if (manager != null) {
+                manager.cancel(NotificationSettings.SUCCESS, 402);
+                manager.cancel(NotificationSettings.WARNING, 402);
+                manager.cancel(NotificationSettings.ERROR, 402);
+                ScheduledBackupReceiver.cancelExactAlarmNotification(context);
+            }
+            target.deleteSharedPreferences(prefix + "notification_settings");
             target.deleteSharedPreferences(prefix + "scheduled_backup");
             target.deleteSharedPreferences(prefix + "backup_options");
             file.delete();
@@ -205,7 +232,8 @@ public class ScheduledBackupResultTest extends TestCase {
         assertEquals(0, provider.published);
         assertEquals(1, provider.deleted);
         assertEquals(0, provider.retentionScans);
-        if (manager != null) assertPosted(manager, context.getString(R.string.notification_backup_failed_title), failure);
+        if (manager != null) assertPosted(manager, 402, NotificationSettings.ERROR,
+                context.getString(R.string.notification_backup_failed_title), failure);
 
         provider.wideRecord = false;
         provider.missingAttachment = true;
@@ -216,7 +244,7 @@ public class ScheduledBackupResultTest extends TestCase {
         assertEquals("scheduled export should visit the MMS only once", 1, provider.mmsVisits);
         assertEquals(1, provider.published);
         assertEquals(0, provider.retentionScans);
-        if (manager != null) assertPosted(manager, context.getString(R.string.backup_saved_with_omissions),
+        if (manager != null) assertPosted(manager, 402, NotificationSettings.WARNING, context.getString(R.string.backup_saved_with_omissions),
                 BackupSummaryFormatter.omittedAttachments(context, 1));
 
         provider.missingAttachment = false;
@@ -224,15 +252,22 @@ public class ScheduledBackupResultTest extends TestCase {
         assertEquals(0, schedule.getInt("last_omitted_attachments", -1));
         assertEquals(2, provider.published);
         assertEquals(1, provider.retentionScans);
+        if (manager != null) {
+            assertPosted(manager, 402, NotificationSettings.SUCCESS,
+                    context.getString(R.string.notification_backup_complete_title), BackupSummaryFormatter.format(context, 1, 0, 0, 0));
+            assertPosted(manager, 402, NotificationSettings.WARNING, context.getString(R.string.backup_saved_with_omissions),
+                    BackupSummaryFormatter.omittedAttachments(context, 1));
+        }
     }
 
-    private static void assertPosted(NotificationManager manager, String title, String message) {
+    private static void assertPosted(NotificationManager manager, int id, String tag, String title, String message) {
         // Posting is asynchronous; transact with the service until it reports the matching result.
         long deadline = android.os.SystemClock.elapsedRealtime() + 2500;
         do {
             for (StatusBarNotification active : manager.getActiveNotifications()) {
                 Bundle extras = active.getNotification().extras;
-                if (active.getId() == 402 && title.equals(String.valueOf(extras.getCharSequence(Notification.EXTRA_TITLE)))
+                if (active.getId() == id && java.util.Objects.equals(tag, active.getTag())
+                        && title.equals(String.valueOf(extras.getCharSequence(Notification.EXTRA_TITLE)))
                         && String.valueOf(extras.getCharSequence(Notification.EXTRA_BIG_TEXT)).contains(message)) return;
             }
             android.os.SystemClock.sleep(50);

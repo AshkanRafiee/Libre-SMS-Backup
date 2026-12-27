@@ -2,7 +2,6 @@ package com.ashkanrafiee.libresmsbackup;
 
 import android.Manifest;
 import android.app.Notification;
-import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.Context;
@@ -10,7 +9,6 @@ import android.content.Intent;
 import android.content.BroadcastReceiver;
 import android.content.pm.PackageManager;
 import android.net.Uri;
-import android.os.Build;
 
 import com.ashkanrafiee.libresmsbackup.archive.ArchiveFormat;
 import com.ashkanrafiee.libresmsbackup.archive.ArchiveCrypto;
@@ -21,7 +19,6 @@ import java.util.function.BooleanSupplier;
 
 /** Arms the next alarm and hands each export to JobScheduler. */
 public final class ScheduledBackupReceiver extends BroadcastReceiver {
-    private static final String CHANNEL = "scheduled_backups";
     static final String EXTRA_NOTIFICATION_ACTION = "notification_action";
     static final String ACTION_FOLDER = "folder";
     static final String ACTION_PERMISSION = "permission";
@@ -148,7 +145,8 @@ public final class ScheduledBackupReceiver extends BroadcastReceiver {
 
     private static void fail(Context context, String message, String action) {
         ScheduleManager.prefs(context).edit().putString("last_error", message).apply();
-        notifyUser(context, R.string.notification_backup_failed_title, message, action);
+        notifyUser(context, NOTIFICATION_RESULT, NotificationSettings.ERROR,
+                R.string.notification_backup_failed_title, message, action);
     }
 
     private static void recordSuccess(Context context, ArchiveFormat.BackupSummary summary) {
@@ -156,63 +154,48 @@ public final class ScheduledBackupReceiver extends BroadcastReceiver {
                 .putBoolean("last_check_access", summary.checkAccess)
                 .putInt("last_omitted_attachments", summary.omittedAttachments).remove("last_error").apply();
         int title = BackupSummaryFormatter.title(summary, R.string.notification_backup_complete_title);
-        notifyUser(context, title, BackupSummaryFormatter.format(context, summary), null);
+        String category = title == R.string.notification_backup_complete_title
+                ? NotificationSettings.SUCCESS : NotificationSettings.WARNING;
+        notifyUser(context, NOTIFICATION_RESULT, category, title, BackupSummaryFormatter.format(context, summary), null);
     }
 
-    private static void notifyUser(Context context, int title, String message, String action) {
-        NotificationManager manager = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
-        if (manager == null) return;
+    private static void notifyUser(Context context, int id, String category, int title, String message, String action) {
         try {
-            createChannel(context, manager);
-            if (!manager.areNotificationsEnabled()) return;
-            if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
-                    != PackageManager.PERMISSION_GRANTED) return;
-            NotificationChannel channel = manager.getNotificationChannel(CHANNEL);
-            if (channel == null || channel.getImportance() == NotificationManager.IMPORTANCE_NONE) return;
-            manager.notify(NOTIFICATION_RESULT, buildResultNotification(context, title, message, action));
-        } catch (SecurityException ignored) {
-            // Notification permission may change while the job is finishing.
-        }
+            NotificationManager manager = context.getSystemService(NotificationManager.class);
+            if (manager == null) return;
+            String channel = NotificationSettings.resultChannel(context, manager, category, false);
+            if (channel == null) return;
+            Notification notification = buildResultNotification(context, channel, id, title, message, action);
+            if (id == NOTIFICATION_EXACT_ALARM) manager.notify(id, notification);
+            else manager.notify(category, id, notification);
+        } catch (RuntimeException ignored) { } // Notification failure must not interrupt scheduling or retention.
     }
 
     static Intent notificationIntent(Context context) {
         return new Intent().setClassName(context, context.getPackageName() + ".BackupNotification");
     }
 
-    static Notification buildResultNotification(Context context, int title, String message, String action) {
-        Intent open = notificationIntent(context);
+    static Notification buildResultNotification(Context context, String channel, int id,
+                                                int title, String message, String action) {
+        Intent open = notificationIntent(context).setAction(action);
         if (action != null) open.putExtra(EXTRA_NOTIFICATION_ACTION, action);
-        return new Notification.Builder(context, CHANNEL)
-                .setSmallIcon(R.drawable.ic_notification).setContentTitle(context.getString(title))
+        return new Notification.Builder(context, channel)
+                .setSmallIcon(R.drawable.ic_backup_notification).setContentTitle(context.getString(title))
                 .setContentText(message).setStyle(new Notification.BigTextStyle().bigText(message))
-                .setAutoCancel(true).setContentIntent(PendingIntent.getActivity(context, NOTIFICATION_RESULT,
+                .setAutoCancel(true).setContentIntent(PendingIntent.getActivity(context, id,
                         open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE))
                 .build();
     }
 
     static void notifyExactAlarmNeeded(Context context) {
-        NotificationManager manager = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
-        if (manager == null) return;
-        createChannel(context, manager);
-        if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return;
-        Intent settings = notificationIntent(context).putExtra(EXTRA_NOTIFICATION_ACTION, ACTION_EXACT_ALARM);
-        Notification.Builder builder = new Notification.Builder(context, CHANNEL);
-        builder.setSmallIcon(R.drawable.ic_notification)
-                .setContentTitle(context.getString(R.string.notification_backup_failed_title))
-                .setContentText(context.getString(R.string.schedule_exact_needed))
-                .setAutoCancel(true)
-                .setContentIntent(PendingIntent.getActivity(context, NOTIFICATION_EXACT_ALARM, settings,
-                        PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
-        manager.notify(NOTIFICATION_EXACT_ALARM, builder.build());
+        notifyUser(context, NOTIFICATION_EXACT_ALARM, NotificationSettings.WARNING,
+                R.string.notification_backup_failed_title, context.getString(R.string.schedule_exact_needed), ACTION_EXACT_ALARM);
     }
 
     static void cancelExactAlarmNotification(Context context) {
-        NotificationManager manager = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
-        if (manager != null) manager.cancel(NOTIFICATION_EXACT_ALARM);
-    }
-
-    private static void createChannel(Context context, NotificationManager manager) {
-        manager.createNotificationChannel(new NotificationChannel(CHANNEL,
-                context.getString(R.string.notification_channel), NotificationManager.IMPORTANCE_DEFAULT));
+        try {
+            NotificationManager manager = context.getSystemService(NotificationManager.class);
+            if (manager != null) manager.cancel(NOTIFICATION_EXACT_ALARM);
+        } catch (RuntimeException ignored) { }
     }
 }

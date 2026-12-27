@@ -27,14 +27,15 @@ public class BackupSummaryFormatterTest extends TestCase {
 
     public void testScheduledResultNotificationsKeepLimitAndOmissionDetailsExpandable() {
         String limit = context.getString(R.string.backup_error_metadata_limit);
-        Notification failure = ScheduledBackupReceiver.buildResultNotification(context,
+        Notification failure = ScheduledBackupReceiver.buildResultNotification(context, NotificationSettings.ERROR, 402,
                 R.string.notification_backup_failed_title, limit, ScheduledBackupReceiver.ACTION_SCOPE);
         assertNotificationText(failure, R.string.notification_backup_failed_title, limit);
 
         String warning = BackupSummaryFormatter.omittedAttachments(context, 2);
-        Notification omitted = ScheduledBackupReceiver.buildResultNotification(context,
+        Notification omitted = ScheduledBackupReceiver.buildResultNotification(context, NotificationSettings.WARNING, 402,
                 R.string.backup_saved_with_omissions, warning, null);
         assertNotificationText(omitted, R.string.backup_saved_with_omissions, warning);
+        assertFalse(failure.contentIntent.equals(omitted.contentIntent));
     }
 
     private void assertNotificationText(Notification notification, int title, String message) {

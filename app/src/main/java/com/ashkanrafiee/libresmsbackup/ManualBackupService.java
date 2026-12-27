@@ -29,8 +29,6 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 public final class ManualBackupService extends Service {
-    private static final String CHANNEL = "manual_backups";
-    private static final String RESULTS = "manual_backup_results";
     private static final String IN_PROGRESS = "manual_in_progress";
     private static final String CHECKPOINT = "manual_checkpoint";
     private static final int PROGRESS = 404, RESULT = 405;
@@ -115,7 +113,7 @@ public final class ManualBackupService extends Service {
         if (active == null || !active.cancellable.compareAndSet(true, false)) return;
         active.stopped = R.string.backup_cancelled;
         update(new State(active, false, false, active.cancelling, 0, state.completed, state.total));
-        if (active.service != null) active.service.notifyUser(PROGRESS, state);
+        if (active.service != null) active.service.notifyProgress(state);
     }
 
     private static void update(State value) {
@@ -143,9 +141,9 @@ public final class ManualBackupService extends Service {
             run.service = this;
             try {
                 NotificationManager manager = getSystemService(NotificationManager.class);
-                manager.createNotificationChannel(new NotificationChannel(CHANNEL,
+                manager.createNotificationChannel(new NotificationChannel(NotificationSettings.PROGRESS,
                         getString(R.string.status_manual_backup), NotificationManager.IMPORTANCE_LOW));
-                Notification progress = notification(state);
+                Notification progress = notification(state, NotificationSettings.PROGRESS, false, false);
                 if (Build.VERSION.SDK_INT >= 29)
                     startForeground(PROGRESS, progress, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC);
                 else startForeground(PROGRESS, progress);
@@ -260,7 +258,7 @@ public final class ManualBackupService extends Service {
         stopForeground(STOP_FOREGROUND_REMOVE);
         stopSelf();
         update(result);
-        notifyUser(RESULT, result);
+        notifyResult(result, current.stopped == R.string.backup_cancelled);
     }
 
     static int percent(int completed, int total, boolean backup) {
@@ -330,7 +328,7 @@ public final class ManualBackupService extends Service {
             MAIN.post(() -> {
                 if (run != current || current.stopped != 0) return;
                 update(next);
-                notifyUser(PROGRESS, next);
+                notifyProgress(next);
             });
         }
     }
@@ -342,42 +340,45 @@ public final class ManualBackupService extends Service {
         catch (RuntimeException unavailable) { return false; }
     }
 
-    private void notifyUser(int id, State value) {
+    private void notifyProgress(State value) {
         try {
             NotificationManager manager = getSystemService(NotificationManager.class);
-            if (manager.areNotificationsEnabled()) manager.notify(id, notification(value));
+            if (manager != null && manager.areNotificationsEnabled())
+                manager.notify(PROGRESS, notification(value, NotificationSettings.PROGRESS, false, false));
+        } catch (RuntimeException ignored) { }
+    }
+
+    private void notifyResult(State value, boolean cancelled) {
+        try {
+            NotificationManager manager = getSystemService(NotificationManager.class);
+            if (manager == null) return;
+            boolean switchBack = needsSwitchBack(this);
+            String category = resultCategory(value.success, value.title, cancelled, switchBack);
+            String channel = NotificationSettings.resultChannel(this, manager, category, true);
+            if (channel == null) return;
+            // A plain user cancellation remains a quiet progress update.
+            if (cancelled && !switchBack) channel = NotificationSettings.PROGRESS;
+            manager.notify(cancelled && !switchBack ? NotificationSettings.PROGRESS : category,
+                    RESULT, notification(value, channel, cancelled, switchBack));
         } catch (RuntimeException ignored) { } // Notification failure must not invalidate an archive.
     }
 
-    static NotificationChannel resultChannel(Context context, NotificationChannel progress,
-                                             NotificationChannel existing) {
-        if (existing != null) return existing;
-        // Before the split, blocking progress also blocked all manual results.
-        if (progress == null || progress.getImportance() == NotificationManager.IMPORTANCE_NONE) return null;
-        return new NotificationChannel(RESULTS, context.getString(R.string.manual_backup_results),
-                NotificationManager.IMPORTANCE_DEFAULT);
+    static String resultCategory(boolean success, int title, boolean cancelled, boolean switchBack) {
+        if (cancelled) return NotificationSettings.WARNING;
+        if (!success) return NotificationSettings.ERROR;
+        return switchBack || title != R.string.notice_backup_complete_title
+                ? NotificationSettings.WARNING : NotificationSettings.SUCCESS;
     }
 
-    private Notification notification(State value) {
-        boolean cancelled = !value.running && !value.success && value.message.equals(getString(R.string.backup_cancelled));
-        String channel = CHANNEL;
-        if (!value.running && !cancelled) {
-            NotificationManager manager = getSystemService(NotificationManager.class);
-            NotificationChannel existing = manager.getNotificationChannel(RESULTS);
-            NotificationChannel results = resultChannel(this, manager.getNotificationChannel(CHANNEL), existing);
-            if (results != null) {
-                if (existing == null) manager.createNotificationChannel(results);
-                channel = RESULTS;
-            }
-        }
+    private Notification notification(State value, String channel, boolean cancelled, boolean switchBack) {
         Intent open = new Intent(this, MainActivity.class)
                 .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         Notification.Builder builder = new Notification.Builder(this, channel)
-                .setSmallIcon(R.drawable.ic_notification).setVisibility(Notification.VISIBILITY_PRIVATE)
+                .setSmallIcon(R.drawable.ic_backup_notification).setVisibility(Notification.VISIBILITY_PRIVATE)
                 .setContentIntent(PendingIntent.getActivity(this, PROGRESS, open, PendingIntent.FLAG_IMMUTABLE))
                 .setContentText(value.message).setStyle(new Notification.BigTextStyle().bigText(value.message));
         if (!value.running) {
-            if (needsSwitchBack(this)) {
+            if (switchBack) {
                 String reminder = getString(R.string.restricted_switch_back_title);
                 builder.setContentText(reminder).setStyle(new Notification.BigTextStyle()
                         .bigText(reminder + "\n" + value.message));
