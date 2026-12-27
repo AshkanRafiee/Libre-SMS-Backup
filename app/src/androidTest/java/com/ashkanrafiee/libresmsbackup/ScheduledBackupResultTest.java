@@ -61,7 +61,7 @@ public class ScheduledBackupResultTest extends TestCase {
             assertEquals(2, provider.published);
             assertEquals(1, provider.retentionScans);
             ScheduledBackupReceiver.notifyExactAlarmNeeded(context);
-            assertPosted(manager, NOTIFICATION_EXACT_ALARM, null, context.getString(R.string.notification_backup_failed_title),
+            assertPosted(manager, NOTIFICATION_EXACT_ALARM, null, context.getString(R.string.schedule_title),
                     context.getString(R.string.schedule_exact_needed));
             for (StatusBarNotification active : manager.getActiveNotifications()) {
                 if (active.getId() == NOTIFICATION_RESULT) assertEquals(NotificationSettings.WARNING, active.getTag());
@@ -71,7 +71,7 @@ public class ScheduledBackupResultTest extends TestCase {
 
     public void testWarningMuteCancelsExactAlarmAndAllowsFutureReminders() throws Exception {
         withProvider(true, (context, provider, manager) -> {
-            String title = context.getString(R.string.notification_backup_failed_title);
+            String title = context.getString(R.string.schedule_title);
             String message = context.getString(R.string.schedule_exact_needed);
             ScheduledBackupReceiver.notifyExactAlarmNeeded(context);
             assertPosted(manager, NOTIFICATION_EXACT_ALARM, null, title, message);
@@ -208,7 +208,7 @@ public class ScheduledBackupResultTest extends TestCase {
         if (Build.VERSION.SDK_INT < 31) return;
         Context target = InstrumentationRegistry.getInstrumentation().getTargetContext();
         NotificationManager manager = notifications ? target.getSystemService(NotificationManager.class) : null;
-        if (notifications && !manager.areNotificationsEnabled()) return;
+        if (notifications) assertTrue("Grant notification permission for delivery tests", manager.areNotificationsEnabled());
         File file = File.createTempFile("scheduled-notify-", ".lsb", target.getCacheDir());
         String prefix = file.getName();
         TestProvider provider = new TestProvider(file);

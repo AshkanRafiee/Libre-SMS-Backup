@@ -163,6 +163,11 @@ public final class ScheduledBackupReceiver extends BroadcastReceiver {
         try {
             NotificationManager manager = context.getSystemService(NotificationManager.class);
             if (manager == null) return;
+            if (id == NOTIFICATION_RESULT) {
+                manager.cancel(id); // Pre-category result, possibly with an obsolete repair action.
+                if (!NotificationSettings.ERROR.equals(category)) manager.cancel(NotificationSettings.ERROR, id);
+                if (!NotificationSettings.SUCCESS.equals(category)) manager.cancel(NotificationSettings.SUCCESS, id);
+            }
             String channel = NotificationSettings.resultChannel(context, manager, category, false);
             if (channel == null) return;
             Notification notification = buildResultNotification(context, channel, category, id, title, message, action);
@@ -190,7 +195,7 @@ public final class ScheduledBackupReceiver extends BroadcastReceiver {
 
     static void notifyExactAlarmNeeded(Context context) {
         notifyUser(context, NOTIFICATION_EXACT_ALARM, NotificationSettings.WARNING,
-                R.string.notification_backup_failed_title, context.getString(R.string.schedule_exact_needed), ACTION_EXACT_ALARM);
+                R.string.schedule_title, context.getString(R.string.schedule_exact_needed), ACTION_EXACT_ALARM);
     }
 
     static void cancelExactAlarmNotification(Context context) {

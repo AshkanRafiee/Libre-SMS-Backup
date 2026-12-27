@@ -288,7 +288,6 @@ public class MainActivity extends Activity {
         encryptionSwitch.setChecked(BackupOptions.encrypted(this));
         encryptionSwitch.setOnCheckedChangeListener((button, checked) -> encryptionChanged(checked));
         notificationValue = text("", 13, color(R.color.link));
-        updateNotificationCount();
         LinearLayout notifications = settingRow(getString(R.string.notifications_menu), notificationValue);
         notifications.setId(R.id.dashboard_notifications);
         notifications.addView(settingChevron(), new LinearLayout.LayoutParams(dp(16), -2));
@@ -948,6 +947,8 @@ public class MainActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
+        updateNotificationCount();
+        ManualBackupService.clearResolvedReminder(this);
         resumed = true;
         ManualBackupService.listeners.add(backupListener);
         RestoreSession.addSmsRoleReleaseListener(onRestoreSmsRoleReleased);
@@ -1213,7 +1214,13 @@ public class MainActivity extends Activity {
     private void updateNotificationCount() {
         String[] keys = {NotificationSettings.SUCCESS, NotificationSettings.WARNING, NotificationSettings.ERROR};
         int count = 0;
-        for (String key : keys) if (NotificationSettings.enabled(this, key)) count++;
+        try {
+            android.app.NotificationManager manager = getSystemService(android.app.NotificationManager.class);
+            for (String key : keys) {
+                if (NotificationSettings.resultChannel(this, manager, key, false) != null
+                        || NotificationSettings.resultChannel(this, manager, key, true) != null) count++;
+            }
+        } catch (RuntimeException unavailable) { count = 0; }
         notificationValue.setText(getString(R.string.notifications_enabled_count, count, keys.length));
     }
 
@@ -1231,6 +1238,12 @@ public class MainActivity extends Activity {
         scroll.setVerticalScrollBarEnabled(false);
         scroll.addView(options);
         new AlertDialog.Builder(this).setTitle(R.string.notifications_title).setView(scroll)
+                .setNeutralButton(R.string.notifications_system, (dialog, which) -> {
+                    try {
+                        startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                                .putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName()));
+                    } catch (RuntimeException unavailable) { openSettings(); }
+                })
                 .setPositiveButton(android.R.string.ok, null).show();
     }
 

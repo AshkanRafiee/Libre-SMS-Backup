@@ -10,8 +10,6 @@ import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.os.Build;
 
-import java.util.Objects;
-
 final class NotificationSettings {
     static final String SUCCESS = "backup_success";
     static final String WARNING = "backup_warning";
@@ -77,7 +75,11 @@ final class NotificationSettings {
     }
 
     static String resultChannel(Context context, NotificationManager manager, String key, boolean manual) {
-        if (!enabled(context, key) || !manager.areNotificationsEnabled()) return null;
+        return enabled(context, key) ? systemChannel(context, manager, key, manual) : null;
+    }
+
+    static String systemChannel(Context context, NotificationManager manager, String key, boolean manual) {
+        if (!manager.areNotificationsEnabled()) return null;
         if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
                 != PackageManager.PERMISSION_GRANTED) return null;
         if (manager.getNotificationChannel(key) == null) createChannels(context, manager);
@@ -92,14 +94,7 @@ final class NotificationSettings {
 
     static String selectChannel(NotificationChannel category, NotificationChannel legacy) {
         if (category == null || category.getImportance() == NotificationManager.IMPORTANCE_NONE) return null;
-        if (legacy == null) return category.getId();
-        if (legacy.getImportance() == NotificationManager.IMPORTANCE_NONE) return null;
-        // Android owns user customizations. Keep delivering on customized legacy channels.
-        NotificationChannel defaults = new NotificationChannel("default", "", NotificationManager.IMPORTANCE_DEFAULT);
-        if (legacy.getImportance() != defaults.getImportance() || legacy.shouldVibrate() || legacy.shouldShowLights()
-                || legacy.canBypassDnd() || !legacy.canShowBadge()
-                || legacy.getLockscreenVisibility() != defaults.getLockscreenVisibility()
-                || !Objects.equals(legacy.getSound(), defaults.getSound())) return legacy.getId();
+        if (legacy != null && legacy.getImportance() == NotificationManager.IMPORTANCE_NONE) return null;
         return category.getId();
     }
 }
