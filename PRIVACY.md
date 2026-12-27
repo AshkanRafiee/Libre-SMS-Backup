@@ -20,7 +20,8 @@ Android’s `dataSync` foreground service type lets a manual backup continue whe
 you switch apps. A temporary partial wake lock keeps the processor running
 with the screen off. Neither grants internet access. Optional notifications
 show progress and results, including record counts, and let you cancel the backup.
-Progress updates are silent by default. Results use a separate notification category.
+Progress updates are silent by default. Successful backups, warnings and errors
+each have a separate Android notification channel shared by manual and scheduled backups.
 Your Android settings control what appears on the lock screen.
 
 ## Issue reports

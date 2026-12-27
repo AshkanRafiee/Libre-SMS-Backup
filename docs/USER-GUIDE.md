@@ -8,7 +8,7 @@
 
 ### While a manual backup runs
 
-You can switch apps or turn off the screen. Optional notifications let you follow progress, cancel before the final save, and see the result. Android has separate notification categories for manual backup progress (silent) and results (default alert settings). You can also reopen the app to check progress or cancel.
+You can switch apps or turn off the screen. The progress notification lets you follow the backup and cancel before the final save. You can also reopen the app to check progress or cancel.
 
 The percentage tracks records processed. A single MMS with large attachments can take longer than many text messages. Progress stops at 99% while the archive finishes saving. If a manual backup fails, check the last known percentage, record counts and amount written in MiB, when available.
 
@@ -21,11 +21,15 @@ If the app reports an interruption or timeout, tap **Back up now** to start a ne
 - **RCS:** Only records exposed by a compatible provider. This is not a full backup of your messaging app. Compatible RCS text can be restored **as SMS**, not as native RCS conversations; RCS attachments are not restored.
 - **Restricted messages:** Android may hide some messages unless the backup app temporarily holds the default SMS role. This is a separate option for manual backups, not a guarantee that all RCS records are readable.
 
+## Choose backup notifications
+
+On the home screen, tap **Notifications** beside **Encryption**. All three options are on by default and apply to both manual and scheduled backups. You can turn off **Successful backups** and still hear about problems. The app asks for confirmation before you turn off **Warnings** (such as missing attachments or scheduling delays) or **Errors** (failed or skipped backups).
+
+Allow notifications in Android settings. Each result type has its own notification channel. Manual backup progress uses a separate channel, silent by default. If alerts are missing after an update, check older channels too: Android settings for previous versions can still apply. You can always check the latest result on the home screen.
+
 ## Schedule backups and manage old copies
 
 Choose a daily, weekly, or monthly schedule. Each run uses your current content and encryption settings. Android's **Alarms & reminders** access can help backups run at the chosen time. Battery and background restrictions can delay or skip a run. Optional notifications show what each scheduled backup saved.
-
-Allow notifications for Libre SMS Backup and keep its **Automatic backups** notification category enabled in Android settings to see scheduled failures and attachment omissions without opening the app. You can also see the latest backup result on the app’s home screen.
 
 Selecting **Restricted messages** turns off scheduled backups. When you deselect it, the app can restore the previous schedule. Check the next run after changing this setting or moving the backup folder.
 
@@ -57,7 +61,7 @@ While the app writes records, the percentage includes duplicates skipped and rec
 
 An MMS is reported as unrestored if its attachment data is missing or its incoming group conversation cannot be recreated. Backups can preserve group conversation information when the source phone makes it available. Keep the original archive if any messages could not be restored.
 
-**Switch back to your regular SMS app after backup or restore.** Libre SMS Backup does not handle incoming MMS while it is the default SMS app. Avoid the temporary switch when you're expecting MMS. Allow notifications for a reminder to switch back. The app guides you back to Android's default-app settings.
+**Switch back to your regular SMS app after backup or restore.** Libre SMS Backup does not handle incoming MMS while it is the default SMS app. Avoid the temporary switch when you're expecting MMS. Keep warnings and errors enabled for switch-back reminders after manual backups. The app guides you back to Android's default-app settings.
 
 ## Display, help, and privacy
 

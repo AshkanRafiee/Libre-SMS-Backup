@@ -1,7 +1,8 @@
 Back up your SMS, available MMS, and call history without giving the app internet access. Libre SMS Backup is free and open source, with no account, ads, analytics, or tracking.
 
 • Choose what to back up: messages, call logs, or both.
-• Save large backups directly to your chosen folder or SD card. Switch apps or turn off the screen during a manual backup. Follow silent progress updates, cancel, or get a separate result notification.
+• Save large backups directly to your chosen folder or SD card. Switch apps or turn off the screen during a manual backup. Follow or cancel it from a separate, silent progress notification.
+• Choose alerts for manual and scheduled backups under Notifications. Successful backups, warnings and errors each have an Android notification channel. All three are on by default. The app asks before you turn off warnings or errors.
 • See the percentage of records processed during manual backups and while restoring records. If a manual backup fails, see how far it got.
 • Restore older backups too. New encrypted backups require version 1.2.0 or later to restore.
 • See what’s new in About, even offline.
@@ -12,4 +13,4 @@ Back up your SMS, available MMS, and call history without giving the app interne
 
 Choose a local folder to work entirely offline. Libre SMS Backup has no internet permission and does not upload files. A cloud-backed folder may sync through its own provider.
 
-Android may require Libre SMS Backup to temporarily become your default SMS app for restricted messages or SMS/MMS restore. Incoming MMS is not handled while it holds that role. Allow notifications for a reminder to switch back. Scheduled backups pause while restricted messages are selected. RCS support is device-dependent; compatible text restores as SMS, not as RCS.
+Android may require Libre SMS Backup to temporarily become your default SMS app for restricted messages or SMS/MMS restore. Incoming MMS is not handled while it holds that role. Switch back after backup or restore. Keep warnings and errors enabled for backup reminders. Scheduled backups pause while restricted messages are selected. RCS support is device-dependent; compatible text restores as SMS, not as RCS.
