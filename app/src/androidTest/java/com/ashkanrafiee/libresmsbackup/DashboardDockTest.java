@@ -123,8 +123,10 @@ public class DashboardDockTest extends TestCase {
                     clickChoice(R.string.notifications_disable, false);
                 }
                 assertFalse(NotificationSettings.enabled(activity, key));
+                assertNotificationCount(2);
                 clickChoice(title, false);
                 assertTrue(NotificationSettings.enabled(activity, key));
+                assertNotificationCount(3);
             }
         } finally {
             android.content.SharedPreferences.Editor restore = prefs.edit();
@@ -134,6 +136,15 @@ public class DashboardDockTest extends TestCase {
             }
             assertTrue(restore.commit());
         }
+    }
+
+    private void assertNotificationCount(int count) throws Exception {
+        onMain(() -> {
+            ArrayList<View> matches = new ArrayList<>();
+            activity.findViewById(R.id.dashboard_notifications).findViewsWithText(matches,
+                    activity.getString(R.string.notifications_enabled_count, count, 3), View.FIND_VIEWS_WITH_TEXT);
+            assertEquals(1, matches.size());
+        });
     }
 
     @android.annotation.TargetApi(29)
