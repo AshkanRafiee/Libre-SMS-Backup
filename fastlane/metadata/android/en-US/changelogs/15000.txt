@@ -1,3 +1,3 @@
-In Backup content › Messages, turn off Include attachments or choose images, videos, audio and other files. Manual and scheduled backups include all available MMS and RCS attachment types by default. Captions stay; messages left empty are skipped.
+In Backup content › Messages, turn off Include attachments or choose images, videos, audio and other files. Manual and scheduled backups include all available MMS and RCS attachment types by default. Captions stay; MMS left empty are skipped.
 
-Each selection has its own backup history. Earlier message backups count as including all types. Calls-only backups stay separate. Only selected files that couldn’t be saved trigger attachment warnings.
+Each attachment selection has its own backup history. Earlier backups count as including all types. New calls-only backups stay separate. Only selected files that couldn’t be saved trigger attachment warnings.
