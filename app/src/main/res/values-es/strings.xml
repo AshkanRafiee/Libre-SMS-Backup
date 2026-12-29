@@ -12,7 +12,9 @@
     <string name="backup_now">Hacer copia ahora</string>
     <string name="restore_button">Restaurar desde una copia  ›</string>
     <string name="scope_sms_short">Mensajes</string>
-    <string name="scope_attachments">Archivos adjuntos</string>
+    <string name="scope_attachments">Incluir archivos adjuntos</string>
+    <string name="scope_attachments_partial">%1$s (%2$d de 4 tipos)</string>
+    <string name="scope_text_only">Solo texto</string>
     <string name="scope_images">Imágenes</string>
     <string name="scope_videos">Vídeos</string>
     <string name="scope_audio">Audio</string>
@@ -188,7 +190,7 @@
     <string name="scope_subtitle">Elegir mensajes, archivos adjuntos y llamadas</string>
     <string name="scope_none">Nada seleccionado</string>
     <string name="scope_dialog_title">Contenido de la copia</string>
-    <string name="scope_dialog_message">Estas opciones se aplican a las copias manuales y programadas. Las reglas de retención solo eliminan las copias antiguas con los mismos ajustes de contenido.</string>
+    <string name="scope_dialog_message">Estas opciones se aplican a las copias manuales y programadas. Las reglas de retención solo eliminan copias antiguas con la misma selección de adjuntos.</string>
     <string name="status_manual_backup">Copia manual</string>
     <string name="status_scheduled_backup">Copia programada</string>
     <string name="status_backup_failed">Copia fallida %1$s</string>
@@ -220,8 +222,8 @@
     <string name="restore_summary_extended">Se añadieron %1$d SMS, %2$d llamadas, %3$d MMS y %4$d registros RCS; se omitieron %5$d duplicados.</string>
     <string name="restore_summary_extended_failed">Se añadieron %1$d SMS, %2$d llamadas, %3$d MMS y %4$d registros RCS; no se pudieron restaurar %5$d.</string>
     <string name="restore_messages_option">Mensajes · %1$d encontrados</string>
-    <string name="scope_separator"> · </string>
-    <string name="restricted_scope_warning">Aviso: guardar esta selección desactiva las copias programadas porque Android restringe estos mensajes para las apps que no son la app de SMS predeterminada.</string>
+    <string name="scope_separator">" · "</string>
+    <string name="restricted_scope_warning">Los mensajes restringidos requieren activar «Mensajes». Al guardar se desactivan las copias programadas.</string>
     <string name="restricted_schedule_disabled_title">Copias programadas desactivadas</string>
     <string name="restricted_schedule_disabled_message">Android restringe los mensajes cifrados o restringidos para las apps que no son la app de SMS predeterminada, por lo que no son fiables en segundo plano. Las copias programadas se desactivaron. Desactiva los mensajes restringidos antes de volver a programar.</string>
     <string name="scheduled_error_restricted_messages">las copias programadas no pueden incluir mensajes restringidos sin acceso especial de Android</string>

@@ -154,16 +154,38 @@ public class DashboardDockTest extends TestCase {
         if (!BackupOptions.includeSms(activity)) clickChoice(R.string.scope_sms_short, false);
         if (!BackupOptions.includeAttachments(activity)) clickChoice(R.string.scope_attachments, false);
         int types = BackupOptions.attachmentTypes(activity);
-        boolean videos = types == 0 || (types & AttachmentFilter.VIDEOS) != 0;
-        if (types == AttachmentFilter.VIDEOS) clickChoice(R.string.scope_images, false);
-        clickChoice(R.string.scope_videos, videos);
+        if (types == 0) types = AttachmentFilter.ALL;
+        if ((types & AttachmentFilter.IMAGES) == 0) clickChoice(R.string.scope_images, false);
+        if ((types & AttachmentFilter.VIDEOS) != 0) clickChoice(R.string.scope_videos, true);
+        int count = Integer.bitCount((types | AttachmentFilter.IMAGES) & ~AttachmentFilter.VIDEOS);
+        String partial = activity.getString(R.string.scope_attachments_partial,
+                activity.getString(R.string.scope_attachments), count);
+        assertLiveDialogText(partial);
         clickChoice(R.string.scope_attachments, true);
         clickChoice(R.string.scope_attachments, false);
         clickChoice(R.string.scope_sms_short, true);
         clickChoice(R.string.scope_restricted_short, false);
-        clickChoice(R.string.scope_videos, !videos);
+        assertLiveDialogText(activity.getString(R.string.restricted_scope_warning));
+        assertLiveDialogText(partial);
+        clickChoice(R.string.scope_videos, false);
         clickChoice(R.string.action_cancel, false);
         assertEquals(original, BackupOptions.attachmentMask(activity));
+    }
+
+    @android.annotation.TargetApi(29)
+    private void assertLiveDialogText(String text) throws Exception {
+        onMain(() -> {
+            ArrayList<View> matches = new ArrayList<>();
+            for (View root : WindowInspector.getGlobalWindowViews()) {
+                if (root.isShown() && root != activity.getWindow().getDecorView()) {
+                    root.findViewsWithText(matches, text, View.FIND_VIEWS_WITH_TEXT);
+                }
+            }
+            assertEquals(text, 1, matches.size());
+            View view = matches.get(0);
+            assertTrue(view.isShown());
+            assertEquals(View.ACCESSIBILITY_LIVE_REGION_POLITE, view.getAccessibilityLiveRegion());
+        });
     }
 
     private void assertNotificationCount(int count) throws Exception {

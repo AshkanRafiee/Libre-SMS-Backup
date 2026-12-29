@@ -189,8 +189,10 @@
     <string name="scope_subtitle">اختر الرسائل والمرفقات والمكالمات</string>
     <string name="scope_none">لم يتم اختيار شيء</string>
     <string name="scope_dialog_title">محتوى النسخة الاحتياطية</string>
-    <string name="scope_dialog_message">تسري هذه الخيارات على النسخ اليدوية والمجدولة. تحذف سياسة الاحتفاظ بالنسخ فقط النسخ الأقدم التي تتطابق إعدادات محتواها مع هذه الخيارات.</string>
-    <string name="scope_attachments">المرفقات</string>
+    <string name="scope_dialog_message">تسري هذه الخيارات على النسخ اليدوية والمجدولة. تحذف سياسة الاحتفاظ النسخ الأقدم التي لها نفس اختيارات المرفقات فقط.</string>
+    <string name="scope_attachments">تضمين المرفقات</string>
+    <string name="scope_attachments_partial">%1$s (%2$d من ٤ أنواع)</string>
+    <string name="scope_text_only">النص فقط</string>
     <string name="scope_images">الصور</string>
     <string name="scope_videos">مقاطع الفيديو</string>
     <string name="scope_audio">الصوتيات</string>
@@ -228,8 +230,8 @@
     <string name="restore_summary_extended">تمت إضافة %1$d من رسائل SMS و%2$d من المكالمات و%3$d من رسائل MMS و%4$d من سجلات RCS؛ تم تخطي %5$d من السجلات المكررة.</string>
     <string name="restore_summary_extended_failed">تمت إضافة %1$d من رسائل SMS و%2$d من المكالمات و%3$d من رسائل MMS و%4$d من سجلات RCS؛ تعذّرت استعادة %5$d.</string>
     <string name="restore_messages_option">الرسائل · %1$d موجودة</string>
-    <string name="scope_separator"> · </string>
-    <string name="restricted_scope_warning">تحذير: يؤدي حفظ هذا الاختيار إلى إيقاف النسخ المجدولة لأن Android يقيّد هذه الرسائل للتطبيقات التي ليست تطبيق الرسائل الافتراضي.</string>
+    <string name="scope_separator">" · "</string>
+    <string name="restricted_scope_warning">تتطلب الرسائل المقيّدة تفعيل خيار «الرسائل». يؤدي الحفظ إلى إيقاف النسخ المجدولة.</string>
     <string name="restricted_schedule_disabled_title">أُوقفت النسخ المجدولة</string>
     <string name="restricted_schedule_disabled_message">يقيّد Android الرسائل المشفّرة أو المقيّدة للتطبيقات التي ليست تطبيق الرسائل الافتراضي، لذلك لا يمكن الاعتماد عليها في النسخ الخلفية. أُوقفت النسخ المجدولة. عطّل الرسائل المقيّدة قبل الجدولة مجددًا.</string>
     <string name="scheduled_error_restricted_messages">لا يمكن للنسخ المجدولة أن تتضمن رسائل مقيّدة دون وصول خاص من Android</string>

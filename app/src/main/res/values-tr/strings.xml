@@ -12,7 +12,9 @@
     <string name="backup_now">Şimdi yedekle</string>
     <string name="restore_button">Yedekten geri yükle</string>
     <string name="scope_sms_short">Mesajlar</string>
-    <string name="scope_attachments">Ekler</string>
+    <string name="scope_attachments">Ekleri dahil et</string>
+    <string name="scope_attachments_partial">%1$s (4 türden %2$d tanesi)</string>
+    <string name="scope_text_only">Yalnızca metin</string>
     <string name="scope_images">Görseller</string>
     <string name="scope_videos">Videolar</string>
     <string name="scope_audio">Ses</string>
@@ -192,7 +194,7 @@
     <string name="scope_subtitle">Mesajları, ekleri ve aramaları seçin</string>
     <string name="scope_none">Hiçbiri seçilmedi</string>
     <string name="scope_dialog_title">Yedekleme içeriği</string>
-    <string name="scope_dialog_message">Bu seçimler manuel ve zamanlanmış yedeklemeler için geçerlidir. Saklama kuralları yalnızca aynı içerik ayarlarına sahip eski yedekleri siler.</string>
+    <string name="scope_dialog_message">Bu seçimler manuel ve zamanlanmış yedeklemeler için geçerlidir. Saklama kuralları yalnızca ek seçimi aynı olan eski yedekleri siler.</string>
     <string name="status_manual_backup">Manuel yedekleme</string>
     <string name="status_scheduled_backup">Zamanlanmış yedekleme</string>
     <string name="status_backup_failed">Yedekleme başarısız %1$s</string>
@@ -224,8 +226,8 @@
     <string name="restore_summary_extended">%1$d SMS, %2$d arama, %3$d MMS ve %4$d RCS kaydı eklendi; %5$d yinelenen kayıt atlandı.</string>
     <string name="restore_summary_extended_failed">%1$d SMS, %2$d arama, %3$d MMS ve %4$d RCS kaydı eklendi; %5$d kayıt geri yüklenemedi.</string>
     <string name="restore_messages_option">Mesajlar · %1$d bulundu</string>
-    <string name="scope_separator"> · </string>
-    <string name="restricted_scope_warning">Uyarı: Bu seçimi kaydetmek, Android bu mesajları varsayılan SMS uygulaması olmayan uygulamalar için kısıtladığından zamanlanmış yedeklemeleri kapatır.</string>
+    <string name="scope_separator">" · "</string>
+    <string name="restricted_scope_warning">Kısıtlı mesajlar için Mesajlar seçili olmalıdır. Kaydettiğinizde zamanlanmış yedeklemeler kapanır.</string>
     <string name="restricted_schedule_disabled_title">Zamanlanmış yedeklemeler kapatıldı</string>
     <string name="restricted_schedule_disabled_message">Android, şifreli veya kısıtlı mesajları varsayılan SMS uygulaması olmayan uygulamalar için sınırlar; bu nedenle arka planda güvenilir değildir. Zamanlanmış yedeklemeler kapatıldı. Yeniden zamanlamadan önce Kısıtlı mesajlar seçimini kaldırın.</string>
     <string name="scheduled_error_restricted_messages">zamanlanmış yedeklemeler özel Android erişimi olmadan kısıtlı mesajları içeremez</string>

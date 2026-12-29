@@ -183,8 +183,10 @@
     <string name="scope_subtitle">选择消息、附件和通话</string>
     <string name="scope_none">未选择内容</string>
     <string name="scope_dialog_title">备份内容</string>
-    <string name="scope_dialog_message">手动备份和计划备份均使用这些选项。保留策略只会删除内容设置相同的旧备份。</string>
-    <string name="scope_attachments">附件</string>
+    <string name="scope_dialog_message">手动备份和计划备份均使用这些选项。保留策略只会删除附件选项相同的旧备份。</string>
+    <string name="scope_attachments">包含附件</string>
+    <string name="scope_attachments_partial">%1$s（已选 %2$d 种，共 4 种）</string>
+    <string name="scope_text_only">仅文本</string>
     <string name="scope_images">图片</string>
     <string name="scope_videos">视频</string>
     <string name="scope_audio">音频</string>
@@ -222,8 +224,8 @@
     <string name="restore_summary_extended">已添加 %1$d 条短信、%2$d 条通话、%3$d 条 MMS 和 %4$d 条 RCS 记录；跳过 %5$d 条重复记录。</string>
     <string name="restore_summary_extended_failed">已添加 %1$d 条短信、%2$d 条通话、%3$d 条 MMS 和 %4$d 条 RCS 记录；%5$d 条无法恢复。</string>
     <string name="restore_messages_option">消息 · 找到 %1$d 条</string>
-    <string name="scope_separator"> · </string>
-    <string name="restricted_scope_warning">警告：保存此选择会关闭计划备份，因为 Android 会限制非默认短信应用访问这些消息。</string>
+    <string name="scope_separator">" · "</string>
+    <string name="restricted_scope_warning">选择受限消息时必须同时选择“消息”。保存后将关闭计划备份。</string>
     <string name="restricted_schedule_disabled_title">计划备份已关闭</string>
     <string name="restricted_schedule_disabled_message">Android 会限制非默认短信应用访问加密或受限消息，因此后台备份不可靠。计划备份已关闭。再次设置计划前，请取消选择受限消息。</string>
     <string name="scheduled_error_restricted_messages">没有 Android 特殊访问权限时，计划备份不能包含受限消息</string>

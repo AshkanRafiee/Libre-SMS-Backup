@@ -12,7 +12,9 @@
     <string name="backup_now">Sauvegarder maintenant</string>
     <string name="restore_button">Restaurer depuis une sauvegarde  ›</string>
     <string name="scope_sms_short">Messages</string>
-    <string name="scope_attachments">Pièces jointes</string>
+    <string name="scope_attachments">Inclure les pièces jointes</string>
+    <string name="scope_attachments_partial">%1$s (%2$d types sur 4)</string>
+    <string name="scope_text_only">Texte seul</string>
     <string name="scope_images">Images</string>
     <string name="scope_videos">Vidéos</string>
     <string name="scope_audio">Audio</string>
@@ -188,7 +190,7 @@
     <string name="scope_subtitle">Choisir les messages, les pièces jointes et les appels</string>
     <string name="scope_none">Rien de sélectionné</string>
     <string name="scope_dialog_title">Contenu de la sauvegarde</string>
-    <string name="scope_dialog_message">Ces choix s’appliquent aux sauvegardes manuelles et planifiées. Les règles de rétention ne suppriment que les anciennes sauvegardes ayant les mêmes paramètres de contenu.</string>
+    <string name="scope_dialog_message">Ces choix s’appliquent aux sauvegardes manuelles et planifiées. Les règles de rétention ne suppriment que les anciennes sauvegardes ayant la même sélection de pièces jointes.</string>
     <string name="status_manual_backup">Sauvegarde manuelle</string>
     <string name="status_scheduled_backup">Sauvegarde planifiée</string>
     <string name="status_backup_failed">Échec de la sauvegarde %1$s</string>
@@ -220,8 +222,8 @@
     <string name="restore_summary_extended">%1$d SMS, %2$d appels, %3$d MMS et %4$d enregistrements RCS ajoutés ; %5$d doublons ignorés.</string>
     <string name="restore_summary_extended_failed">%1$d SMS, %2$d appels, %3$d MMS et %4$d enregistrements RCS ajoutés ; %5$d impossibles à restaurer.</string>
     <string name="restore_messages_option">Messages · %1$d trouvés</string>
-    <string name="scope_separator"> · </string>
-    <string name="restricted_scope_warning">Attention : enregistrer cette sélection désactive les sauvegardes planifiées, car Android limite ces messages pour les applications SMS qui ne sont pas par défaut.</string>
+    <string name="scope_separator">" · "</string>
+    <string name="restricted_scope_warning">Les messages restreints nécessitent l’option « Messages ». Enregistrer désactive les sauvegardes planifiées.</string>
     <string name="restricted_schedule_disabled_title">Sauvegardes planifiées désactivées</string>
     <string name="restricted_schedule_disabled_message">Android limite les messages chiffrés ou restreints pour les applications SMS qui ne sont pas par défaut ; ils ne sont donc pas fiables en arrière-plan. Les sauvegardes planifiées ont été désactivées. Désactivez les messages restreints avant de planifier à nouveau.</string>
     <string name="scheduled_error_restricted_messages">les sauvegardes planifiées ne peuvent pas inclure les messages restreints sans accès spécial Android</string>

@@ -296,9 +296,8 @@ public class MainActivity extends Activity {
         addSettingPair(body, settingToggle(getString(R.string.encryption_title),
                 getString(R.string.encryption_subtitle), encryptionSwitch), notifications);
         scopeValue = text(scopeLabel(), 13, color(R.color.link));
-        body.addView(setting(getString(R.string.scope_title), getString(R.string.scope_subtitle), scopeValue,
+        body.addView(settingTile(R.string.scope_title, R.string.scope_subtitle, scopeValue,
                 v -> chooseScope()), viewportCard(12));
-        scopeValue.setMaxLines(Integer.MAX_VALUE);
 
         addSectionHeading(body, R.string.section_restore);
         LinearLayout restoreCard = new LinearLayout(this);
@@ -740,11 +739,15 @@ public class MainActivity extends Activity {
         boolean restricted = BackupOptions.includeRestrictedMessages(this);
         if (!sms && !calls && !restricted) return getString(R.string.scope_none);
         ArrayList<String> selected = new ArrayList<>();
-        if (sms) selected.add(getString(R.string.scope_sms_short));
+        if (sms) {
+            int mask = BackupOptions.attachmentMask(this);
+            selected.add(getString(mask == 0 ? R.string.scope_text_only : R.string.scope_sms_short));
+            if (mask != 0 && mask != AttachmentFilter.ALL) {
+                selected.add(getString(R.string.scope_attachment_count, Integer.bitCount(mask)));
+            }
+        }
         if (calls) selected.add(getString(R.string.scope_calls_short));
         if (restricted) selected.add(getString(R.string.scope_restricted_short));
-        if (sms) selected.add(getString(R.string.scope_attachment_count,
-                Integer.bitCount(BackupOptions.attachmentMask(this))));
         return TextUtils.join(getString(R.string.scope_separator), selected);
     }
 
@@ -775,6 +778,7 @@ public class MainActivity extends Activity {
         content.addView(text(getString(R.string.scope_sms_subtitle), 12, color(R.color.muted)));
         CheckBox attachments = scopeChoice(content, R.string.scope_attachments,
                 BackupOptions.includeAttachments(this), 20);
+        attachments.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         int[] bits = {AttachmentFilter.IMAGES, AttachmentFilter.VIDEOS, AttachmentFilter.AUDIO, AttachmentFilter.OTHER};
         int[] labels = {R.string.scope_images, R.string.scope_videos, R.string.scope_audio, R.string.scope_other_files};
         CheckBox[] types = new CheckBox[bits.length];
@@ -785,7 +789,8 @@ public class MainActivity extends Activity {
         content.addView(text(getString(R.string.scope_attachment_hint), 12, color(R.color.muted)));
         CheckBox restricted = scopeChoice(content, R.string.scope_restricted_short, wasRestricted, 0);
         content.addView(text(getString(R.string.restricted_messages_subtitle), 12, color(R.color.muted)));
-        TextView warning = text(getString(R.string.restricted_scope_warning), 12, color(R.color.amber));
+        TextView warning = text(getString(R.string.restricted_scope_warning), 12, color(R.color.warning_ink));
+        warning.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         warning.setVisibility(wasRestricted ? View.VISIBLE : View.GONE);
         content.addView(warning);
         CheckBox calls = scopeChoice(content, R.string.scope_calls_short, BackupOptions.includeCalls(this), 0);
@@ -793,6 +798,10 @@ public class MainActivity extends Activity {
 
         Runnable refresh = () -> {
             attachments.setEnabled(messages.isChecked());
+            int count = Integer.bitCount(selectedTypes(types, bits));
+            attachments.setText(attachments.isChecked() && count > 0 && count < types.length
+                    ? getString(R.string.scope_attachments_partial, getString(R.string.scope_attachments), count)
+                    : getString(R.string.scope_attachments));
             for (CheckBox type : types) type.setEnabled(messages.isChecked() && attachments.isChecked());
         };
         refresh.run();
@@ -812,6 +821,7 @@ public class MainActivity extends Activity {
         });
         for (CheckBox type : types) type.setOnCheckedChangeListener((button, checked) -> {
             if (!checked && selectedTypes(types, bits) == 0) attachments.setChecked(false);
+            else refresh.run();
         });
         new AlertDialog.Builder(this).setTitle(getString(R.string.scope_dialog_title))
                 .setView(scroll)

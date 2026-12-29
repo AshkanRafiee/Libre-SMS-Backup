@@ -12,7 +12,9 @@
     <string name="backup_now">Jetzt sichern</string>
     <string name="restore_button">Aus Backup wiederherstellen  ›</string>
     <string name="scope_sms_short">Nachrichten</string>
-    <string name="scope_attachments">Anhänge</string>
+    <string name="scope_attachments">Anhänge einschließen</string>
+    <string name="scope_attachments_partial">%1$s (%2$d von 4 Typen)</string>
+    <string name="scope_text_only">Nur Text</string>
     <string name="scope_images">Bilder</string>
     <string name="scope_videos">Videos</string>
     <string name="scope_audio">Audio</string>
@@ -188,7 +190,7 @@
     <string name="scope_subtitle">Nachrichten, Anhänge und Anrufe auswählen</string>
     <string name="scope_none">Nichts ausgewählt</string>
     <string name="scope_dialog_title">Backup-Inhalt</string>
-    <string name="scope_dialog_message">Deine Auswahl gilt für manuelle und geplante Backups. Die Aufbewahrungsregeln löschen nur ältere Backups mit denselben Inhaltseinstellungen.</string>
+    <string name="scope_dialog_message">Deine Auswahl gilt für manuelle und geplante Backups. Die Aufbewahrungsregeln löschen nur ältere Backups mit derselben Auswahl an Anhängen.</string>
     <string name="status_manual_backup">Manuelles Backup</string>
     <string name="status_scheduled_backup">Geplantes Backup</string>
     <string name="status_backup_failed">Backup fehlgeschlagen %1$s</string>
@@ -220,8 +222,8 @@
     <string name="restore_summary_extended">%1$d SMS, %2$d Anruflisten, %3$d MMS und %4$d RCS hinzugefügt; %5$d Duplikate übersprungen.</string>
     <string name="restore_summary_extended_failed">%1$d SMS, %2$d Anruflisten, %3$d MMS und %4$d RCS hinzugefügt; %5$d konnten nicht wiederhergestellt werden.</string>
     <string name="restore_messages_option">Nachrichten · %1$d gefunden</string>
-    <string name="scope_separator"> · </string>
-    <string name="restricted_scope_warning">Warnung: Beim Speichern dieser Auswahl werden geplante Backups deaktiviert, weil Android diese Nachrichten für Apps einschränkt, die nicht die Standard-SMS-App sind.</string>
+    <string name="scope_separator">" · "</string>
+    <string name="restricted_scope_warning">Eingeschränkte Nachrichten erfordern die Option „Nachrichten“. Beim Speichern werden geplante Backups deaktiviert.</string>
     <string name="restricted_schedule_disabled_title">Geplante Backups deaktiviert</string>
     <string name="restricted_schedule_disabled_message">Android schränkt verschlüsselte oder eingeschränkte Nachrichten für Apps ein, die nicht die Standard-SMS-App sind. Daher sind sie im Hintergrund nicht zuverlässig. Geplante Backups wurden deaktiviert. Deaktiviere eingeschränkte Nachrichten, bevor du erneut planst.</string>
     <string name="scheduled_error_restricted_messages">geplante Backups können ohne speziellen Android-Zugriff keine eingeschränkten Nachrichten enthalten</string>
