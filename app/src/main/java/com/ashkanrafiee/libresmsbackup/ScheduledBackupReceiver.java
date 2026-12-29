@@ -66,6 +66,8 @@ public final class ScheduledBackupReceiver extends BroadcastReceiver {
                 if (cancelled.getAsBoolean()) return;
                 boolean includeSms = BackupOptions.includeSms(context);
                 boolean includeCalls = BackupOptions.includeCalls(context);
+                int attachmentMask = BackupOptions.attachmentMask(context);
+                int scope = includeSms ? attachmentMask : ScheduleManager.CALLS_ONLY;
                 boolean includeRestrictedMessages = BackupOptions.includeRestrictedMessages(context);
                 if (!includeSms && !includeCalls && !includeRestrictedMessages) {
                     if (cancelled.getAsBoolean() || !run.complete()) return;
@@ -96,7 +98,7 @@ public final class ScheduledBackupReceiver extends BroadcastReceiver {
                     }
                 }
                 if (cancelled.getAsBoolean()) return;
-                destination = ScheduleManager.newBackupFile(context, folder, encrypted);
+                destination = ScheduleManager.newBackupFile(context, folder, encrypted, scope);
                 if (cancelled.getAsBoolean()) return;
                 ArchiveFormat.BackupSummary summary = ArchiveFormat.create(context, destination, password, encrypted,
                         includeSms, includeCalls, includeRestrictedMessages, new ArchiveFormat.BackupProgressListener() {
@@ -108,15 +110,15 @@ public final class ScheduledBackupReceiver extends BroadcastReceiver {
 
                             @Override public void onProgress(int written, int total) { checkCancelled(); }
                             @Override public void onBytesWritten(long bytes) { checkCancelled(); }
-                        });
+                        }, attachmentMask);
                 if (cancelled.getAsBoolean()) return;
-                destination = ScheduleManager.publishBackupFile(context, destination, cancelled);
+                destination = ScheduleManager.publishBackupFile(context, destination, cancelled, scope);
                 // A provider can finish rename after stop. Roll back using its returned URI.
                 if (cancelled.getAsBoolean() || !run.complete()) return;
                 published = true;
                 recordSuccess(context, summary);
                 if (!summary.checkAccess && summary.omittedAttachments == 0) {
-                    try { ScheduleManager.prune(context, folder, destination, cancelled); } catch (Exception ignored) { }
+                    try { ScheduleManager.prune(context, folder, destination, cancelled, scope); } catch (Exception ignored) { }
                 }
             }
         } catch (Exception error) {
@@ -152,6 +154,8 @@ public final class ScheduledBackupReceiver extends BroadcastReceiver {
     private static void recordSuccess(Context context, ArchiveFormat.BackupSummary summary) {
         ScheduleManager.prefs(context).edit().putLong("last_success", System.currentTimeMillis())
                 .putBoolean("last_check_access", summary.checkAccess)
+                .putInt("last_excluded_attachments", summary.excludedAttachments)
+                .putInt("last_skipped_mms", summary.skippedMms)
                 .putInt("last_omitted_attachments", summary.omittedAttachments).remove("last_error").apply();
         int title = BackupSummaryFormatter.title(summary, R.string.notification_backup_complete_title);
         String category = title == R.string.notification_backup_complete_title

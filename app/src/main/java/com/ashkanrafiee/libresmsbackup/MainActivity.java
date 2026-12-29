@@ -964,11 +964,12 @@ public class MainActivity extends Activity {
                 String source = scheduledSuccess >= manualSuccess
                         ? getString(R.string.status_scheduled_backup)
                         : getString(R.string.status_manual_backup);
-                int omitted = prefs.getInt(scheduledSuccess >= manualSuccess
-                        ? "last_omitted_attachments" : "manual_last_omitted_attachments", 0);
-                boolean checkAccess = prefs.getBoolean(scheduledSuccess >= manualSuccess
-                        ? "last_check_access" : "manual_last_check_access", false);
-                String detail = BackupSummaryFormatter.withWarnings(this, omitted, checkAccess, source);
+                String prefix = scheduledSuccess >= manualSuccess ? "last_" : "manual_last_";
+                int omitted = prefs.getInt(prefix + "omitted_attachments", 0);
+                boolean checkAccess = prefs.getBoolean(prefix + "check_access", false);
+                String detail = BackupSummaryFormatter.withWarnings(this, omitted, checkAccess,
+                        BackupSummaryFormatter.withExclusions(this, source,
+                                prefs.getInt(prefix + "excluded_attachments", 0), prefs.getInt(prefix + "skipped_mms", 0)));
                 setStatus(getString(R.string.status_last_backup, formatStatusTime(latestSuccess)), detail);
             } else {
                 setStatus(getString(R.string.status_ready), null);

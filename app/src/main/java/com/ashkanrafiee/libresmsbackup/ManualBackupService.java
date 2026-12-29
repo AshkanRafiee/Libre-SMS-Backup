@@ -67,6 +67,7 @@ public final class ManualBackupService extends Service {
         final AtomicBoolean cancellable = new AtomicBoolean(true);
         final Uri folder;
         final boolean encrypted, sms, calls, restricted;
+        final int attachmentMask;
         final String cancelling;
         volatile int stopped;
         State saved;
@@ -79,6 +80,7 @@ public final class ManualBackupService extends Service {
             sms = BackupOptions.includeSms(context);
             calls = BackupOptions.includeCalls(context);
             restricted = BackupOptions.includeRestrictedMessages(context);
+            attachmentMask = BackupOptions.attachmentMask(context);
             cancelling = context.getString(R.string.backup_cancelling);
         }
     }
@@ -171,7 +173,8 @@ public final class ManualBackupService extends Service {
         Progress progress = new Progress(current);
         try {
             progress.checkCancelled();
-            partial = ScheduleManager.newBackupFile(this, current.folder, current.encrypted);
+            int scope = current.sms || current.restricted ? current.attachmentMask : ScheduleManager.CALLS_ONLY;
+            partial = ScheduleManager.newBackupFile(this, current.folder, current.encrypted, scope);
             progress.checkCancelled();
             if (current.encrypted) {
                 fallback = R.string.encryption_password_missing;
@@ -182,7 +185,7 @@ public final class ManualBackupService extends Service {
             ArchiveFormat.BackupSummary summary;
             try {
                 summary = ArchiveFormat.create(this, partial, secret, current.encrypted,
-                        current.sms, current.calls, current.restricted, progress);
+                        current.sms, current.calls, current.restricted, progress, current.attachmentMask);
             } finally {
                 if (secret != null) Arrays.fill(secret, '\0');
             }
@@ -191,7 +194,7 @@ public final class ManualBackupService extends Service {
             progress.report(true);
             State saved = new State(null, false, true, BackupSummaryFormatter.format(this, summary),
                     BackupSummaryFormatter.title(summary, R.string.notice_backup_complete_title), 0, 0);
-            Uri published = ScheduleManager.publishBackupFile(this, partial, () -> current.stopped != 0);
+            Uri published = ScheduleManager.publishBackupFile(this, partial, () -> current.stopped != 0, scope);
             partial = published;
             // A provider can return from rename after Android has stopped the service.
             synchronized (current) {
@@ -200,12 +203,14 @@ public final class ManualBackupService extends Service {
                 current.saved = saved;
                 ScheduleManager.prefs(this).edit().putLong("manual_last_success", System.currentTimeMillis())
                         .putInt("manual_last_omitted_attachments", summary.omittedAttachments)
+                        .putInt("manual_last_excluded_attachments", summary.excludedAttachments)
+                        .putInt("manual_last_skipped_mms", summary.skippedMms)
                         .putBoolean("manual_last_check_access", summary.checkAccess)
                         .remove(IN_PROGRESS).remove(CHECKPOINT).remove("manual_last_error").apply();
             }
             result = saved;
             if (!summary.checkAccess && summary.omittedAttachments == 0) {
-                try { ScheduleManager.prune(this, current.folder, published, () -> current.stopped != 0); }
+                try { ScheduleManager.prune(this, current.folder, published, () -> current.stopped != 0, scope); }
                 catch (Exception ignored) { }
             }
         } catch (Exception error) {

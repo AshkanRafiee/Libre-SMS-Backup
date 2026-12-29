@@ -30,6 +30,21 @@ import static com.ashkanrafiee.libresmsbackup.ScheduledBackupReceiver.NOTIFICATI
 import static com.ashkanrafiee.libresmsbackup.ScheduledBackupReceiver.NOTIFICATION_RESULT;
 
 public class ScheduledBackupResultTest extends TestCase {
+    public void testScheduledTextOnlyBackupSkipsImageWithoutWarningAndPrunesMatchingScope() throws Exception {
+        withProvider(false, (context, provider, manager) -> {
+            BackupOptions.saveScope(context, true, false, false, false, 15);
+            provider.missingAttachment = true;
+            ScheduledBackupReceiver.runOnce(context);
+            SharedPreferences schedule = ScheduleManager.prefs(context);
+            assertEquals(1, provider.published);
+            assertTrue(provider.publishedName.startsWith("sms-backup-m0-"));
+            assertEquals(1, provider.retentionScans);
+            assertEquals(1, schedule.getInt("last_excluded_attachments", -1));
+            assertEquals(1, schedule.getInt("last_skipped_mms", -1));
+            assertEquals(0, schedule.getInt("last_omitted_attachments", -1));
+        });
+    }
+
     public void testUnavailableMmsKeepsPreviousBackupsAndWarns() throws Exception {
         withProvider(false, (context, provider, manager) -> {
             provider.mmsUnavailable = true;
