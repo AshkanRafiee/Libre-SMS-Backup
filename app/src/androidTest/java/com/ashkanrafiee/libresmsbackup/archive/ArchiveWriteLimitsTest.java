@@ -285,13 +285,13 @@ public class ArchiveWriteLimitsTest extends TestCase {
         parts.addRow(new Object[]{null, "Text/Plain; charset=utf-8", "inline", "caption"});
         parts.addRow(new Object[]{null, "text/html", null, "formatted"});
         provider.parts = parts;
-        char[] password = "test-password".toCharArray();
-        ArchiveFormat.BackupSummary summary = ArchiveFormat.create(context, DESTINATION, password, true,
+        String password = "fixture-pass";
+        ArchiveFormat.BackupSummary summary = ArchiveFormat.create(context, DESTINATION, password.toCharArray(), true,
                 true, false, false, null, 0);
         assertTrue(provider.opened.isEmpty());
         assertEquals(3, summary.excludedAttachments);
         assertEquals(0, summary.omittedAttachments);
-        try (ArchiveFormat.PreparedRestore prepared = ArchiveFormat.prepareRestore(context, DESTINATION, password)) {
+        try (ArchiveFormat.PreparedRestore prepared = ArchiveFormat.prepareRestore(context, DESTINATION, password.toCharArray())) {
             assertTrue(prepared.encrypted);
             assertEquals(1, prepared.summary.mmsCount);
         }
