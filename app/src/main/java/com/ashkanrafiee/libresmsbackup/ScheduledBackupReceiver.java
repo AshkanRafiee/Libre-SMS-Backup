@@ -64,30 +64,26 @@ public final class ScheduledBackupReceiver extends BroadcastReceiver {
         try {
             synchronized (RUN_LOCK) {
                 if (cancelled.getAsBoolean()) return;
-                boolean includeSms = BackupOptions.includeSms(context);
-                boolean includeCalls = BackupOptions.includeCalls(context);
-                int attachmentMask = BackupOptions.attachmentMask(context);
-                int scope = includeSms ? attachmentMask : ScheduleManager.CALLS_ONLY;
-                boolean includeRestrictedMessages = BackupOptions.includeRestrictedMessages(context);
-                if (!includeSms && !includeCalls && !includeRestrictedMessages) {
+                BackupOptions options = BackupOptions.snapshot(context);
+                int scope = options.sms ? options.attachmentMask : ScheduleManager.CALLS_ONLY;
+                if (!options.sms && !options.calls && !options.restricted) {
                     if (cancelled.getAsBoolean() || !run.complete()) return;
                     fail(context, context.getString(R.string.scheduled_error_scope), ACTION_SCOPE);
                     return;
                 }
-                if (includeRestrictedMessages) {
+                if (options.restricted) {
                     if (cancelled.getAsBoolean() || !run.complete()) return;
                     ScheduleManager.disable(context);
                     fail(context, context.getString(R.string.scheduled_error_restricted_messages), ACTION_RESTRICTED_MESSAGES);
                     return;
                 }
-                if ((includeSms && context.checkSelfPermission(Manifest.permission.READ_SMS) != PackageManager.PERMISSION_GRANTED)
-                        || (includeCalls && context.checkSelfPermission(Manifest.permission.READ_CALL_LOG) != PackageManager.PERMISSION_GRANTED)) {
+                if ((options.sms && context.checkSelfPermission(Manifest.permission.READ_SMS) != PackageManager.PERMISSION_GRANTED)
+                        || (options.calls && context.checkSelfPermission(Manifest.permission.READ_CALL_LOG) != PackageManager.PERMISSION_GRANTED)) {
                     if (cancelled.getAsBoolean() || !run.complete()) return;
                     fail(context, context.getString(R.string.scheduled_error_permission), ACTION_PERMISSION);
                     return;
                 }
-                boolean encrypted = BackupOptions.encrypted(context);
-                if (encrypted) {
+                if (options.encrypted) {
                     // Scheduled encrypted backups use the same password configured in the
                     // Encryption setting. There is no second schedule-only secret.
                     password = EncryptionPassword.load(context);
@@ -98,10 +94,10 @@ public final class ScheduledBackupReceiver extends BroadcastReceiver {
                     }
                 }
                 if (cancelled.getAsBoolean()) return;
-                destination = ScheduleManager.newBackupFile(context, folder, encrypted, scope);
+                destination = ScheduleManager.newBackupFile(context, folder, options.encrypted, scope);
                 if (cancelled.getAsBoolean()) return;
-                ArchiveFormat.BackupSummary summary = ArchiveFormat.create(context, destination, password, encrypted,
-                        includeSms, includeCalls, includeRestrictedMessages, new ArchiveFormat.BackupProgressListener() {
+                ArchiveFormat.BackupSummary summary = ArchiveFormat.create(context, destination, password, options.encrypted,
+                        options.sms, options.calls, options.restricted, new ArchiveFormat.BackupProgressListener() {
                             @Override public boolean needsTotal() { return false; }
 
                             @Override public void checkCancelled() {
@@ -110,7 +106,7 @@ public final class ScheduledBackupReceiver extends BroadcastReceiver {
 
                             @Override public void onProgress(int written, int total) { checkCancelled(); }
                             @Override public void onBytesWritten(long bytes) { checkCancelled(); }
-                        }, attachmentMask);
+                        }, options.attachmentMask);
                 if (cancelled.getAsBoolean()) return;
                 destination = ScheduleManager.publishBackupFile(context, destination, cancelled, scope);
                 // A provider can finish rename after stop. Roll back using its returned URI.

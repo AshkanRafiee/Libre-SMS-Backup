@@ -4,6 +4,8 @@ import android.content.Context;
 
 import com.ashkanrafiee.libresmsbackup.archive.AttachmentFilter;
 
+import java.util.Map;
+
 /** Persisted scope and privacy choices used by manual and scheduled backups. */
 final class BackupOptions {
     private static final String PREFS = "backup_options";
@@ -14,7 +16,23 @@ final class BackupOptions {
     private static final String RESTRICTED_MESSAGES = "include_restricted_messages";
     private static final String ENCRYPTED = "encrypted";
 
-    private BackupOptions() {}
+    final boolean sms, calls, restricted, encrypted;
+    final int attachmentMask;
+
+    // Read one generation of preferences even if saveScope runs during startup.
+    static BackupOptions snapshot(Context context) {
+        return new BackupOptions(prefs(context).getAll());
+    }
+
+    private BackupOptions(Map<String, ?> values) {
+        sms = !values.containsKey(SMS) || (boolean) values.get(SMS);
+        calls = !values.containsKey(CALLS) || (boolean) values.get(CALLS);
+        restricted = values.containsKey(RESTRICTED_MESSAGES) && (boolean) values.get(RESTRICTED_MESSAGES);
+        encrypted = values.containsKey(ENCRYPTED) && (boolean) values.get(ENCRYPTED);
+        boolean attachments = !values.containsKey(ATTACHMENTS) || (boolean) values.get(ATTACHMENTS);
+        int types = values.containsKey(TYPES) ? (int) values.get(TYPES) : AttachmentFilter.ALL;
+        attachmentMask = sms && attachments ? types & AttachmentFilter.ALL : 0;
+    }
 
     static boolean includeSms(Context context) { return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(SMS, true); }
     static boolean includeCalls(Context context) { return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(CALLS, true); }
@@ -25,7 +43,7 @@ final class BackupOptions {
         return prefs(context).getInt(TYPES, AttachmentFilter.ALL) & AttachmentFilter.ALL;
     }
     static int attachmentMask(Context context) {
-        return includeSms(context) && includeAttachments(context) ? attachmentTypes(context) : 0;
+        return snapshot(context).attachmentMask;
     }
     static boolean includeRestrictedMessages(Context context) {
         return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)

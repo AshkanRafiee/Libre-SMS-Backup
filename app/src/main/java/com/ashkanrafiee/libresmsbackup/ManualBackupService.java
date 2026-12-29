@@ -66,8 +66,7 @@ public final class ManualBackupService extends Service {
         final String id = UUID.randomUUID().toString();
         final AtomicBoolean cancellable = new AtomicBoolean(true);
         final Uri folder;
-        final boolean encrypted, sms, calls, restricted;
-        final int attachmentMask;
+        final BackupOptions options;
         final String cancelling;
         volatile int stopped;
         State saved;
@@ -76,11 +75,7 @@ public final class ManualBackupService extends Service {
 
         Run(Context context) {
             folder = ScheduleManager.folder(context);
-            encrypted = BackupOptions.encrypted(context);
-            sms = BackupOptions.includeSms(context);
-            calls = BackupOptions.includeCalls(context);
-            restricted = BackupOptions.includeRestrictedMessages(context);
-            attachmentMask = BackupOptions.attachmentMask(context);
+            options = BackupOptions.snapshot(context);
             cancelling = context.getString(R.string.backup_cancelling);
         }
     }
@@ -94,7 +89,7 @@ public final class ManualBackupService extends Service {
         Run next = new Run(context);
         Intent intent = new Intent(context, ManualBackupService.class).setAction(next.id);
         if (context.startForegroundService(intent) == null) throw new IllegalStateException();
-        if (next.restricted && needsSwitchBack(context)) {
+        if (next.options.restricted && needsSwitchBack(context)) {
             context.getSharedPreferences(MainActivity.RESTORE_SMS_ROLE_PREFS, MODE_PRIVATE).edit()
                     .putString("switch_back_reason", "restricted").apply();
         }
@@ -173,10 +168,11 @@ public final class ManualBackupService extends Service {
         Progress progress = new Progress(current);
         try {
             progress.checkCancelled();
-            int scope = current.sms || current.restricted ? current.attachmentMask : ScheduleManager.CALLS_ONLY;
-            partial = ScheduleManager.newBackupFile(this, current.folder, current.encrypted, scope);
+            BackupOptions options = current.options;
+            int scope = options.sms || options.restricted ? options.attachmentMask : ScheduleManager.CALLS_ONLY;
+            partial = ScheduleManager.newBackupFile(this, current.folder, options.encrypted, scope);
             progress.checkCancelled();
-            if (current.encrypted) {
+            if (options.encrypted) {
                 fallback = R.string.encryption_password_missing;
                 secret = EncryptionPassword.load(this);
                 if (secret == null) throw new IllegalStateException();
@@ -184,8 +180,8 @@ public final class ManualBackupService extends Service {
             fallback = R.string.error_generic;
             ArchiveFormat.BackupSummary summary;
             try {
-                summary = ArchiveFormat.create(this, partial, secret, current.encrypted,
-                        current.sms, current.calls, current.restricted, progress, current.attachmentMask);
+                summary = ArchiveFormat.create(this, partial, secret, options.encrypted,
+                        options.sms, options.calls, options.restricted, progress, options.attachmentMask);
             } finally {
                 if (secret != null) Arrays.fill(secret, '\0');
             }
@@ -250,7 +246,7 @@ public final class ManualBackupService extends Service {
         if (run != current) return;
         MAIN.removeCallbacks(timeout);
         if (wakeLock != null && wakeLock.isHeld()) wakeLock.release();
-        if (current.restricted && needsSwitchBack(this) && result.title == R.string.notice_backup_complete_title) {
+        if (current.options.restricted && needsSwitchBack(this) && result.title == R.string.notice_backup_complete_title) {
             getSharedPreferences(MainActivity.RESTORE_SMS_ROLE_PREFS, MODE_PRIVATE).edit()
                     .putString("switch_back_reason", "backup").apply();
         }

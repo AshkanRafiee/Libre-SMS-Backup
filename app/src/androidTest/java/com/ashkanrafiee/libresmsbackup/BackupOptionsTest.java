@@ -8,6 +8,34 @@ import junit.framework.TestCase;
 
 /** Verifies that the hero/content selection is persisted for every backup entry point. */
 public class BackupOptionsTest extends TestCase {
+    public void testRunKeepsOneScopeWhenPreferencesChange() {
+        android.content.Context target = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        android.content.SharedPreferences prefs = target.getSharedPreferences("snapshot_test", 0);
+        android.content.Context context = new android.content.ContextWrapper(target) {
+            private boolean read;
+
+            @Override public android.content.SharedPreferences getSharedPreferences(String name, int mode) {
+                assertFalse("Run reopened preferences", read);
+                read = true;
+                return prefs;
+            }
+        };
+        try {
+            prefs.edit().clear().putBoolean("include_calls", false)
+                    .putBoolean("include_restricted_messages", true).putBoolean("encrypted", true)
+                    .putInt("attachment_types", AttachmentFilter.AUDIO | Integer.MIN_VALUE).apply();
+            BackupOptions run = BackupOptions.snapshot(context);
+            prefs.edit().clear().putBoolean("include_sms", false).apply();
+            assertTrue(run.sms);
+            assertFalse(run.calls);
+            assertTrue(run.restricted);
+            assertTrue(run.encrypted);
+            assertEquals(AttachmentFilter.AUDIO, run.attachmentMask);
+        } finally {
+            prefs.edit().clear().apply();
+        }
+    }
+
     public void testAttachmentDefaultsAndPartialSelection() {
         android.content.Context target = InstrumentationRegistry.getInstrumentation().getTargetContext();
         android.content.Context context = new android.content.ContextWrapper(target) {
