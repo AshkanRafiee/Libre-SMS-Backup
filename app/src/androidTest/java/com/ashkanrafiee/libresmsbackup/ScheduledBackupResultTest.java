@@ -193,6 +193,24 @@ public class ScheduledBackupResultTest extends TestCase {
         });
     }
 
+    public void testPruneCleansStalePartialsAcrossAllRecognizedScopes() throws Exception {
+        withProvider(false, (context, provider, manager) -> {
+            String file = "application/octet-stream";
+            for (int scope = 0; scope <= 16; scope++) {
+                String prefix = "sms-backup-" + (scope == 15 ? "" : scope == 16 ? "calls-" : "m" + scope + "-");
+                provider.children = new Object[][] {
+                        {"stale", prefix + "20200101-000000-99.lsb.enc.partial", file},
+                        {"padded", "sms-backup-m01-20200101-000000.lsb.partial", file},
+                        {"all", "sms-backup-m15-20200101-000000.lsb.partial", file},
+                        {"calls", "sms-backup-m16-20200101-000000.lsb.partial", file}
+                };
+                ScheduleManager.prune(context);
+                assertEquals(scope + 1, provider.deleted);
+                assertEquals("stale", DocumentsContract.getDocumentId(provider.lastDeleted));
+            }
+        });
+    }
+
     public void testRetentionOnlyDeletesGeneratedFilesWithRealDates() throws Exception {
         withProvider(false, (context, provider, manager) -> {
             ScheduleManager.prefs(context).edit().putInt("retention_keep", 1).apply();
@@ -225,7 +243,7 @@ public class ScheduledBackupResultTest extends TestCase {
                         {"partial", "sms-backup-20200101-000000.lsb.partial", "application/octet-stream"},
                         {"abandoned", "sms-backup-20200101-000000-1.lsb.enc.partial", "application/octet-stream"}
                 };
-                ScheduleManager.prune(context);
+                ScheduleManager.prune(context, ScheduleManager.folder(context), null, () -> false, ScheduleManager.CALLS_ONLY);
                 assertEquals(1, provider.deleted);
                 assertEquals("abandoned", DocumentsContract.getDocumentId(provider.lastDeleted));
             } finally {

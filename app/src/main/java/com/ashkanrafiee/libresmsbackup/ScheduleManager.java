@@ -73,11 +73,10 @@ final class ScheduleManager {
         return "sms-backup-m" + attachmentMask + "-";
     }
 
-    private static Pattern backupName(int attachmentMask) {
-        return Pattern.compile("(" + backupPrefix(attachmentMask) + "((?!0000)[0-9]{8}-[0-9]{6})(?:-[1-9][0-9]?)?)(?:"
+    private static final Pattern BACKUP_NAME = Pattern.compile(
+            "((sms-backup-(?:calls-|m(?:[0-9]|1[0-4])-)?)(?!0000)([0-9]{8}-[0-9]{6})(?:-[1-9][0-9]?)?)(?:"
                     + Pattern.quote(ArchiveFormat.FILE_EXTENSION) + "|"
                     + Pattern.quote(ArchiveFormat.ENCRYPTED_FILE_EXTENSION) + ")(\\.partial)?");
-    }
 
     private ScheduleManager() {}
 
@@ -300,7 +299,7 @@ final class ScheduleManager {
     static synchronized void prune(Context context, Uri folder, Uri published, BooleanSupplier cancelled,
                                    int attachmentMask) {
         if (folder == null || cancelled.getAsBoolean()) return;
-        Pattern backupName = backupName(attachmentMask);
+        String prefix = backupPrefix(attachmentMask);
         Uri children;
         String publishedId;
         try {
@@ -324,18 +323,19 @@ final class ScheduleManager {
                 String type = cursor.getString(mime);
                 if (type == null || type.isEmpty() || DocumentsContract.Document.MIME_TYPE_DIR.equals(type)
                         || cursor.isNull(name) || cursor.isNull(id)) continue;
-                Matcher match = backupName.matcher(cursor.getString(name));
+                Matcher match = BACKUP_NAME.matcher(cursor.getString(name));
                 if (!match.matches()) continue;
                 LocalDateTime timestamp;
-                try { timestamp = LocalDateTime.parse(match.group(2), BACKUP_TIMESTAMP); }
+                try { timestamp = LocalDateTime.parse(match.group(3), BACKUP_TIMESTAMP); }
                 catch (DateTimeParseException ignored) { continue; }
                 String documentId = cursor.getString(id);
-                if (match.group(3) != null) {
+                if (match.group(4) != null) {
                     if (!documentId.equals(publishedId) && timestamp.isBefore(now.minusHours(1)) && !isActive(folder, documentId)) {
                         stalePartials.add(documentId);
                     }
                     continue;
                 }
+                if (!prefix.equals(match.group(2))) continue;
                 String set = match.group(1);
                 if (!filesBySet.containsKey(set)) stored.add(new StoredBackup(set, timestamp));
                 filesBySet.computeIfAbsent(set, ignored -> new ArrayList<>()).add(documentId);
