@@ -293,9 +293,11 @@ public final class ManualBackupService extends Service {
         }
 
         @Override public void onProgress(int count, int records) {
+            boolean first = total < 0;
             completed = count;
             total = records;
-            report(count == records || count == 0);
+            // Skipping media-only MMS can leave count at zero for thousands of callbacks.
+            report(first || count == records);
         }
 
         private void report(boolean force) {
