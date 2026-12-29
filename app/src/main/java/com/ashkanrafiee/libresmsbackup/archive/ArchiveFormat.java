@@ -524,17 +524,6 @@ public final class ArchiveFormat {
         return index >= 0 && cursor.getType(index) == Cursor.FIELD_TYPE_STRING ? cursor.getString(index) : null;
     }
 
-    private static String mmsType(Cursor parts) {
-        String type = stringColumn(parts, "ct");
-        if (type == null) return null;
-        int end = type.indexOf(';');
-        return (end < 0 ? type : type.substring(0, end)).trim();
-    }
-
-    private static boolean isMessageText(String type) {
-        return "text/plain".equalsIgnoreCase(type) || "text/html".equalsIgnoreCase(type);
-    }
-
     // Inspect the same cursor before emitting the parent. SMIL may precede the media it references.
     private static boolean keepMms(Cursor message, Cursor parts, AttachmentCounts attachments,
             ExportProgress progress) throws IOException {
@@ -543,9 +532,9 @@ public final class ArchiveFormat {
         while (parts.moveToNext()) {
             checkInterrupted();
             if (progress != null) progress.listener.checkCancelled();
-            String type = mmsType(parts);
+            String type = AttachmentFilter.mmsType(stringColumn(parts, "ct"));
             if ("application/smil".equalsIgnoreCase(type)) continue;
-            if (isMessageText(type)) {
+            if (AttachmentFilter.isMessageText(type)) {
                 String text = stringColumn(parts, "text");
                 // Some providers expose only the stream ID, without a path or inline text.
                 int id = parts.getColumnIndex("_id");
@@ -569,10 +558,10 @@ public final class ArchiveFormat {
         while (cursor.moveToNext()) {
             checkInterrupted();
             if (attachments.mask != AttachmentFilter.ALL) {
-                String type = mmsType(cursor);
+                String type = AttachmentFilter.mmsType(stringColumn(cursor, "ct"));
                 if ("application/smil".equalsIgnoreCase(type)) {
                     if (changed) continue;
-                } else if (!isMessageText(type) && !AttachmentFilter.includes(attachments.mask, type)) {
+                } else if (!AttachmentFilter.isMessageText(type) && !AttachmentFilter.includes(attachments.mask, type)) {
                     continue;
                 }
             }

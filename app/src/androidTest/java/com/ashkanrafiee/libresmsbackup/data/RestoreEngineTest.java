@@ -118,6 +118,10 @@ public class RestoreEngineTest extends TestCase {
 
     public void testInspectRejectsMalformedRecordStructures() throws Exception {
         String[] malformedSections = {
+                "\"mms\":{\"messages\":[{\"attachmentMask\":0,\"attachmentMask\":1}]}",
+                "\"mms\":{\"messages\":[{\"attachmentMask\":16}]}",
+                "\"mms\":{\"messages\":[{\"attachmentMask\":-1}]}",
+                "\"mms\":{\"messages\":[{\"attachmentMask\":\"0\"}]}",
                 "\"sms\":[{\"body\":[]}]",
                 "\"sms\":[{\"date\":\"oops\"}]",
                 "\"calls\":[{\"date\":\"oops\",\"numbertype\":\"\"}]",

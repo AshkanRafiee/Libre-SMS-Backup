@@ -13,6 +13,7 @@ import android.util.JsonToken;
 import android.util.LruCache;
 
 import com.ashkanrafiee.libresmsbackup.archive.ArchiveFormat;
+import com.ashkanrafiee.libresmsbackup.archive.AttachmentFilter;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -272,11 +273,12 @@ public final class RestoreEngine {
                     while (reader.hasNext()) {
                         String field = reader.nextName();
                         if (("row".equals(field) || "dateMs".equals(field) || "threadRecipients".equals(field)
-                                || "parts".equals(field) || "addresses".equals(field)) && !fields.add(field)) {
+                                || "attachmentMask".equals(field) || "parts".equals(field) || "addresses".equals(field)) && !fields.add(field)) {
                             throw new IOException("duplicate MMS message field");
                         }
                         if ("row".equals(field)) inspectRecord(reader, RowKind.MMS);
                         else if ("dateMs".equals(field)) readLong(reader);
+                        else if ("attachmentMask".equals(field)) readAttachmentMask(reader);
                         else if ("threadRecipients".equals(field)) readThreadRecipients(reader);
                         else if ("parts".equals(field)) inspectWrappedRecords(reader, plaintext);
                         else if ("addresses".equals(field)) inspectWrappedRecords(reader, null);
@@ -560,11 +562,13 @@ public final class RestoreEngine {
         List<ContentValues> addresses = new ArrayList<>();
         Set<String> threadRecipients = null;
         Long dateMs = null;
+        int attachmentMask = AttachmentFilter.ALL;
         reader.beginObject();
         while (reader.hasNext()) {
             String name = reader.nextName();
             if ("row".equals(name)) message.putAll(readRecord(reader, RowKind.MMS));
             else if ("dateMs".equals(name)) dateMs = readLong(reader);
+            else if ("attachmentMask".equals(name)) attachmentMask = readAttachmentMask(reader);
             else if ("threadRecipients".equals(name)) threadRecipients = readThreadRecipients(reader);
             else if ("parts".equals(name)) readMmsParts(reader, parts);
             else if ("addresses".equals(name)) readMmsAddresses(reader, addresses);
@@ -590,7 +594,7 @@ public final class RestoreEngine {
         }
         String key = mmsKey(message);
         ContentResolver resolver = context.getContentResolver();
-        if (isExistingMms(index, key, resolver, plaintext, addresses, parts)) {
+        if (isExistingMms(index, key, resolver, plaintext, addresses, parts, attachmentMask)) {
             result.duplicates++;
             return;
         }
@@ -640,24 +644,30 @@ public final class RestoreEngine {
         }
     }
 
-    private static boolean isExistingMms(RestoreIndex index, String header, ContentResolver resolver,
-            FileChannel plaintext, List<ContentValues> addresses, List<MmsPart> parts) {
-        if (!index.contains(MMS_HEADER_INDEX, header)) return false;
-        if (!index.contains(MMS_CANDIDATES_LOADED, header)) {
+    private static boolean consumeMms(RestoreIndex index, String header, ContentResolver resolver,
+            String fingerprint, int mask) {
+        String scope = header + ":" + mask + ":";
+        if (!index.contains(MMS_CANDIDATES_LOADED, scope)) {
             try (Cursor candidates = index.mmsCandidates(header)) {
                 while (candidates.moveToNext()) {
                     String identity;
                     try {
-                        identity = MmsIdentity.fromProvider(resolver, candidates.getLong(0));
+                        identity = MmsIdentity.fromProvider(resolver, candidates.getLong(0), mask);
                     } catch (IOException | SecurityException | IllegalArgumentException unavailable) {
                         // An unreadable existing message cannot prove that this record is a duplicate.
                         continue;
                     }
-                    if (identity != null) index.count(MMS_INDEX, header + identity);
+                    if (identity != null) index.count(MMS_INDEX, scope + identity);
                 }
             }
-            index.add(MMS_CANDIDATES_LOADED, header);
+            index.add(MMS_CANDIDATES_LOADED, scope);
         }
+        return index.consume(MMS_INDEX, scope + fingerprint);
+    }
+
+    private static boolean isExistingMms(RestoreIndex index, String header, ContentResolver resolver,
+            FileChannel plaintext, List<ContentValues> addresses, List<MmsPart> parts, int mask) {
+        if (!index.contains(MMS_HEADER_INDEX, header)) return false;
         MmsIdentity identity = new MmsIdentity();
         for (ContentValues address : addresses) identity.addAddress(address);
         try {
@@ -674,7 +684,10 @@ public final class RestoreEngine {
             return false; // The import path reports the failed attachment and rolls back the message.
         }
         String fingerprint = identity.finish();
-        return fingerprint != null && index.consume(MMS_INDEX, header + fingerprint);
+        if (fingerprint == null) return false;
+        // Compare retained content first. A full restore must never discard media missing on device.
+        if (mask != AttachmentFilter.ALL && consumeMms(index, header, resolver, fingerprint, mask)) return true;
+        return consumeMms(index, header, resolver, fingerprint, AttachmentFilter.ALL);
     }
 
     private static Set<String> readThreadRecipients(JsonReader reader) throws IOException {
@@ -1001,6 +1014,13 @@ public final class RestoreEngine {
         } catch (NoSuchAlgorithmException impossible) {
             throw new IllegalStateException(impossible);
         }
+    }
+
+    private static int readAttachmentMask(JsonReader reader) throws IOException {
+        if (reader.peek() != JsonToken.NUMBER) throw new IOException("invalid MMS attachment selection");
+        long mask = readLong(reader);
+        if (mask < 0 || mask > AttachmentFilter.ALL) throw new IOException("invalid MMS attachment selection");
+        return (int) mask;
     }
 
     private static long readLong(JsonReader reader) throws IOException {

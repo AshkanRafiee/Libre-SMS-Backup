@@ -237,6 +237,31 @@ public class LargeMmsRestoreTest extends TestCase {
         }
     }
 
+    public void testFilteredMmsMatchesFullCopyButKeepsDifferentCaptions() throws Exception {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return;
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        File archive = File.createTempFile("filtered-mms-", ".json", context.getCacheDir());
+        String text = "{\"row\":{\"ct\":\"text/plain\",\"text\":\"caption\"}}";
+        String full = MMS_START + text + ",{\"row\":{\"ct\":\"application/smil\",\"text\":\"layout\"}},"
+                + "{\"row\":{\"ct\":\"image/png\"},\"dataBase64\":\"YQ==\"}" + MMS_END;
+        String filtered = MMS_START.replace("\"parts\"", "\"attachmentMask\":0,\"parts\"") + text + MMS_END;
+        try (TestMmsProvider provider = new TestMmsProvider(context)) {
+            Context target = provider.wrap(context);
+            Files.write(archive.toPath(), full.getBytes(StandardCharsets.UTF_8));
+            assertEquals(1, RestoreEngine.restore(target, archive, true, false).mmsAdded);
+            Files.write(archive.toPath(), filtered.getBytes(StandardCharsets.UTF_8));
+            assertEquals(1, RestoreEngine.restore(target, archive, true, false).duplicates);
+            assertEquals(3, provider.parts.size());
+            Files.write(archive.toPath(), filtered.replace("caption", "different").getBytes(StandardCharsets.UTF_8));
+            assertEquals(1, RestoreEngine.restore(target, archive, true, false).mmsAdded);
+            assertEquals(1, RestoreEngine.restore(target, archive, true, false).duplicates);
+            assertEquals(2, provider.messages.size());
+            assertEquals(0, provider.deleteCount);
+        } finally {
+            archive.delete();
+        }
+    }
+
     public void testDifferentAttachmentWithSameHeadersIsNotSkipped() throws Exception {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return;
         Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();

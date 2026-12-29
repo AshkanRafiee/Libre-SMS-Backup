@@ -7,6 +7,16 @@ public final class AttachmentFilter {
 
     private AttachmentFilter() {}
 
+    public static String mmsType(String type) {
+        if (type == null) return "";
+        int end = type.indexOf(';');
+        return (end < 0 ? type : type.substring(0, end)).trim();
+    }
+
+    public static boolean isMessageText(String type) {
+        return "text/plain".equalsIgnoreCase(type) || "text/html".equalsIgnoreCase(type);
+    }
+
     public static boolean includes(int mask, String mime) {
         if (mask == ALL) return true;
         String type = mime == null ? "" : mime.trim();

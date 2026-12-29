@@ -6,6 +6,7 @@ import android.database.Cursor;
 import android.net.Uri;
 
 import com.ashkanrafiee.libresmsbackup.archive.ArchiveFormat;
+import com.ashkanrafiee.libresmsbackup.archive.AttachmentFilter;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -57,9 +58,10 @@ final class MmsIdentity {
         return digestKey(digest);
     }
 
-    static String fromProvider(ContentResolver resolver, long mmsId) throws IOException {
+    static String fromProvider(ContentResolver resolver, long mmsId, int mask) throws IOException {
         Uri messageUri = Uri.withAppendedPath(MMS_URI, Long.toString(mmsId));
         MmsIdentity identity = new MmsIdentity();
+        boolean excluded = false;
         byte[] buffer = null;
         // A null projection lets providers omit optional columns such as charset.
         try {
@@ -79,9 +81,18 @@ final class MmsIdentity {
                 cursor.getColumnIndexOrThrow("ct");
                 int dataColumn = cursor.getColumnIndex("_data");
                 int idColumn = cursor.getColumnIndex("_id");
+                int children = identity.addresses.size();
                 while (cursor.moveToNext()) {
-                    identity.checkChildCount();
+                    if (++children > ArchiveFormat.MAX_MMS_CHILDREN) throw new IOException("too many existing MMS children");
                     ContentValues values = readRow(cursor, PART_COLUMNS);
+                    if (mask != AttachmentFilter.ALL) {
+                        String type = AttachmentFilter.mmsType(values.getAsString("ct"));
+                        if ("application/smil".equalsIgnoreCase(type)) continue;
+                        if (!AttachmentFilter.isMessageText(type) && !AttachmentFilter.includes(mask, type)) {
+                            excluded = true;
+                            continue;
+                        }
+                    }
                     String binaryDigest = null;
                     // AOSP stores plain text and SMIL in the row; a populated path still
                     // requires checking the stream on providers that store these as files.
@@ -97,7 +108,8 @@ final class MmsIdentity {
                     identity.addPart(values, binaryDigest);
                 }
             }
-            return identity.finish();
+            // Exact matches have their own count. Never count the same copy again as a richer MMS.
+            return mask == AttachmentFilter.ALL || excluded ? identity.finish() : null;
         } catch (RuntimeException unavailable) {
             throw new IOException("MMS children unavailable");
         } finally {
