@@ -154,6 +154,30 @@ public class ScheduledBackupResultTest extends TestCase {
         });
     }
 
+    public void testRetentionOnlyPrunesMatchingBackupScope() throws Exception {
+        withProvider(false, (context, provider, manager) -> {
+            ScheduleManager.prefs(context).edit().putInt("retention_keep", 1).apply();
+            Uri folder = ScheduleManager.folder(context);
+            String file = "application/octet-stream";
+            provider.children = new Object[34][];
+            for (int scope = 0; scope <= 16; scope++) {
+                String prefix = "sms-backup-" + (scope == 15 ? "" : scope == 16 ? "calls-" : "m" + scope + "-");
+                Uri partial = ScheduleManager.newBackupFile(context, folder, true, scope);
+                ScheduleManager.publishBackupFile(context, partial, () -> false, scope);
+                assertTrue(provider.publishedName.startsWith(prefix));
+                assertTrue(provider.publishedName.endsWith(".lsb.enc"));
+                provider.children[2 * scope] = new Object[]{"new" + scope, provider.publishedName, file};
+                provider.children[2 * scope + 1] = new Object[]{"old" + scope, prefix + "20200101-000000-1.lsb", file};
+            }
+            for (int scope = 0; scope <= 16; scope++) {
+                if (scope == 15) ScheduleManager.prune(context);
+                else ScheduleManager.prune(context, folder, null, () -> false, scope);
+                assertEquals(scope + 1, provider.deleted);
+                assertEquals("old" + scope, DocumentsContract.getDocumentId(provider.lastDeleted));
+            }
+        });
+    }
+
     public void testRetentionOnlyDeletesGeneratedFilesWithRealDates() throws Exception {
         withProvider(false, (context, provider, manager) -> {
             ScheduleManager.prefs(context).edit().putInt("retention_keep", 1).apply();
@@ -313,6 +337,7 @@ public class ScheduledBackupResultTest extends TestCase {
         Uri lastDeleted;
         private final File file;
         private String partialName;
+        private String publishedName;
         boolean wideRecord;
         boolean missingAttachment;
         boolean mmsUnavailable;
@@ -329,6 +354,7 @@ public class ScheduledBackupResultTest extends TestCase {
                 partialName = extras.getString(DocumentsContract.Document.COLUMN_DISPLAY_NAME);
                 result.putParcelable("uri", PARTIAL);
             } else if ("android:renameDocument".equals(method)) {
+                publishedName = extras.getString(DocumentsContract.Document.COLUMN_DISPLAY_NAME);
                 published++;
                 if (onRename != null) onRename.run();
                 result.putParcelable("uri", SAVED);

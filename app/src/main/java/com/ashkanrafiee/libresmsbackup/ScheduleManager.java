@@ -18,6 +18,7 @@ import com.ashkanrafiee.libresmsbackup.retention.RetentionDecider;
 import com.ashkanrafiee.libresmsbackup.retention.RetentionPolicy;
 import com.ashkanrafiee.libresmsbackup.retention.StoredBackup;
 import com.ashkanrafiee.libresmsbackup.archive.ArchiveFormat;
+import com.ashkanrafiee.libresmsbackup.archive.AttachmentFilter;
 
 import java.io.IOException;
 import java.text.DateFormat;
@@ -62,10 +63,21 @@ final class ScheduleManager {
     private static final String PAUSED_MONTHDAY = "restricted_paused_monthday";
     private static final DateTimeFormatter BACKUP_TIMESTAMP = DateTimeFormatter
             .ofPattern("uuuuMMdd-HHmmss", Locale.US).withResolverStyle(ResolverStyle.STRICT);
-    private static final Pattern BACKUP_NAME = Pattern.compile(
-            "(sms-backup-((?!0000)[0-9]{8}-[0-9]{6})(?:-[1-9][0-9]?)?)(?:"
+    static final int CALLS_ONLY = 16;
+
+    // Older versions expect a timestamp immediately after sms-backup-.
+    private static String backupPrefix(int attachmentMask) {
+        if (attachmentMask == AttachmentFilter.ALL) return "sms-backup-";
+        if (attachmentMask == CALLS_ONLY) return "sms-backup-calls-";
+        if ((attachmentMask & ~AttachmentFilter.ALL) != 0) throw new IllegalArgumentException("Invalid backup scope");
+        return "sms-backup-m" + attachmentMask + "-";
+    }
+
+    private static Pattern backupName(int attachmentMask) {
+        return Pattern.compile("(" + backupPrefix(attachmentMask) + "((?!0000)[0-9]{8}-[0-9]{6})(?:-[1-9][0-9]?)?)(?:"
                     + Pattern.quote(ArchiveFormat.FILE_EXTENSION) + "|"
                     + Pattern.quote(ArchiveFormat.ENCRYPTED_FILE_EXTENSION) + ")(\\.partial)?");
+    }
 
     private ScheduleManager() {}
 
@@ -199,9 +211,13 @@ final class ScheduleManager {
     // A long export or clock change can make a live partial look stale.
     private static final Set<Uri> activePartials = new HashSet<>();
 
-    static synchronized Uri newBackupFile(Context context, Uri folder, boolean encrypted) throws IOException {
+    static Uri newBackupFile(Context context, Uri folder, boolean encrypted) throws IOException {
+        return newBackupFile(context, folder, encrypted, AttachmentFilter.ALL);
+    }
+
+    static synchronized Uri newBackupFile(Context context, Uri folder, boolean encrypted, int attachmentMask) throws IOException {
         if (folder == null) throw new IOException("backup folder not configured");
-        String base = "sms-backup-" + new java.text.SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(new Date());
+        String base = backupPrefix(attachmentMask) + new java.text.SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(new Date());
         String extension = encrypted
                 ? ArchiveFormat.ENCRYPTED_FILE_EXTENSION : ArchiveFormat.FILE_EXTENSION;
         String name = uniqueBackupName(context, folder, base, extension) + ".partial";
@@ -225,7 +241,12 @@ final class ScheduleManager {
         return publishBackupFile(context, partial, () -> false);
     }
 
-    static synchronized Uri publishBackupFile(Context context, Uri partial, BooleanSupplier cancelled) throws IOException {
+    static Uri publishBackupFile(Context context, Uri partial, BooleanSupplier cancelled) throws IOException {
+        return publishBackupFile(context, partial, cancelled, AttachmentFilter.ALL);
+    }
+
+    static synchronized Uri publishBackupFile(Context context, Uri partial, BooleanSupplier cancelled,
+                                              int attachmentMask) throws IOException {
         if (partial == null) throw new IOException("backup file missing");
         String current;
         try (Cursor cursor = context.getContentResolver().query(partial,
@@ -233,6 +254,9 @@ final class ScheduleManager {
             if (cursor == null || !cursor.moveToFirst()) throw new IOException("cannot verify backup file");
             current = cursor.getString(0);
             if (current == null || !current.endsWith(".partial")) throw new IOException("invalid partial backup file");
+            if (attachmentMask != AttachmentFilter.ALL && !current.startsWith(backupPrefix(attachmentMask))) {
+                throw new IOException("backup scope mismatch");
+            }
         } catch (SecurityException | IllegalArgumentException e) {
             throw new IOException("backup folder is no longer accessible", e);
         }
@@ -269,8 +293,14 @@ final class ScheduleManager {
         prune(context, folder(context), null, () -> false);
     }
 
-    static synchronized void prune(Context context, Uri folder, Uri published, BooleanSupplier cancelled) {
+    static void prune(Context context, Uri folder, Uri published, BooleanSupplier cancelled) {
+        prune(context, folder, published, cancelled, AttachmentFilter.ALL);
+    }
+
+    static synchronized void prune(Context context, Uri folder, Uri published, BooleanSupplier cancelled,
+                                   int attachmentMask) {
         if (folder == null || cancelled.getAsBoolean()) return;
+        Pattern backupName = backupName(attachmentMask);
         Uri children;
         String publishedId;
         try {
@@ -294,7 +324,7 @@ final class ScheduleManager {
                 String type = cursor.getString(mime);
                 if (type == null || type.isEmpty() || DocumentsContract.Document.MIME_TYPE_DIR.equals(type)
                         || cursor.isNull(name) || cursor.isNull(id)) continue;
-                Matcher match = BACKUP_NAME.matcher(cursor.getString(name));
+                Matcher match = backupName.matcher(cursor.getString(name));
                 if (!match.matches()) continue;
                 LocalDateTime timestamp;
                 try { timestamp = LocalDateTime.parse(match.group(2), BACKUP_TIMESTAMP); }
