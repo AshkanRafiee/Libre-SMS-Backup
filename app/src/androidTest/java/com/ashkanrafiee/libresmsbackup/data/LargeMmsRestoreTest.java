@@ -262,6 +262,28 @@ public class LargeMmsRestoreTest extends TestCase {
         }
     }
 
+    public void testFullRestoreAfterTextOnlyKeepsMediaAndNeverEditsExistingMessage() throws Exception {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return;
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        File archive = File.createTempFile("full-after-filtered-", ".json", context.getCacheDir());
+        String text = "{\"row\":{\"ct\":\"text/plain\",\"text\":\"caption\"}}";
+        String filtered = MMS_START.replace("\"parts\"", "\"attachmentMask\":0,\"parts\"") + text + MMS_END;
+        String full = MMS_START + text + ",{\"row\":{\"ct\":\"image/png\"},\"dataBase64\":\"YQ==\"}" + MMS_END;
+        try (TestMmsProvider provider = new TestMmsProvider(context)) {
+            Context target = provider.wrap(context);
+            Files.write(archive.toPath(), filtered.getBytes(StandardCharsets.UTF_8));
+            assertEquals(1, RestoreEngine.restore(target, archive, true, false).mmsAdded);
+            Files.write(archive.toPath(), full.getBytes(StandardCharsets.UTF_8));
+            assertEquals(1, RestoreEngine.restore(target, archive, true, false).mmsAdded);
+            assertEquals(1, RestoreEngine.restore(target, archive, true, false).duplicates);
+            assertEquals(1, provider.partOpenCount);
+            assertEquals(0, provider.deleteCount);
+            assertEquals(2, provider.messages.size());
+        } finally {
+            archive.delete();
+        }
+    }
+
     public void testDifferentAttachmentWithSameHeadersIsNotSkipped() throws Exception {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return;
         Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
