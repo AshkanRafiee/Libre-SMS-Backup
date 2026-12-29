@@ -16,10 +16,16 @@ If the app reports an interruption or timeout, tap **Back up now** to start a ne
 
 ### What gets saved
 
-- **Messages:** SMS and any MMS the device exposes. Attachments the device lists but the app cannot read, or that are larger than 64 MiB, are left out and counted in the backup result. MMS with missing attachments may not restore. The app cannot count attachments the device does not list.
+- **Messages:** SMS and any MMS the device makes available.
 - **Call logs:** Call-history entries, not audio recordings.
 - **RCS:** Only records exposed by a compatible provider. This is not a full backup of your messaging app. Compatible RCS text can be restored **as SMS**, not as native RCS conversations; RCS attachments are not restored.
 - **Restricted messages:** Android may hide some messages unless the backup app temporarily holds the default SMS role. This is a separate option for manual backups, not a guarantee that all RCS records are readable.
+
+### Choose message attachments
+
+In **Backup content**, under **Messages**, turn off **Include attachments** to save text only, or choose **Images**, **Videos**, **Audio** and **Other files** individually. All types are on by default for manual and scheduled backups. These choices apply to MMS and RCS where available. Captions stay in the backup. If excluding files leaves a message empty, the app skips it.
+
+Files you exclude don’t trigger warnings. If the device lists a selected attachment but the app can’t read it or it exceeds 64 MiB, the backup result warns you and counts it as omitted. An MMS missing such a file may not restore. The app can’t count files the device doesn’t list.
 
 ## Choose backup notifications
 
@@ -35,7 +41,9 @@ Selecting **Restricted messages** turns off scheduled backups. When you deselect
 
 **Backup retention** controls what the app keeps in your selected folder. Keep the newest sets (five by default), keep all sets, or choose separate day, week, and month windows. With a 7-day, 4-week, 3-month policy, the app keeps the newest available backup in each covered day, week, and month. These periods can overlap and empty periods don't create copies.
 
-After a successful backup, the app tries to remove matching archives outside the policy. It skips cleanup for that run if attachments were omitted, the MMS provider was unavailable, or Android restricted message access and returned no SMS. If you see **Check message access**, compare the saved message counts with your messaging app before relying on the backup. A later backup can still trigger cleanup. Copy any archive you want to preserve to another folder.
+Retention applies separately to each attachment selection. For example, text-only backups won’t replace backups with images. The app treats message backups made before 1.5.0 as including all attachment types. Calls-only backups have their own history, regardless of attachment settings.
+
+After a successful backup, the app tries to remove matching archives outside the policy. It skips cleanup for that run if a selected attachment was omitted, MMS access was unavailable, or Android restricted message access and returned no SMS. If you see **Check message access**, compare the saved message counts with your messaging app before relying on the backup. A later backup can still trigger cleanup. Copy any archive you want to preserve to another folder.
 
 ## Passwords and archives
 

@@ -32,7 +32,8 @@ Large backups save directly to your chosen folder, including on an SD card. Rest
 | Feature | What you can do |
 | --- | --- |
 | **Scheduled backups** | Choose a time for daily, weekly, or monthly backups. Keep messages, call logs, or both. |
-| **Automatic retention** | Keep all backups, the newest sets, or one per day, week, and month for periods you choose. The app keeps older backups if attachments are omitted, Android may be hiding SMS, or MMS access is unavailable. |
+| **Message attachments** | Save space by choosing which images, videos, audio and other files to keep from available MMS and RCS messages. Manual and scheduled backups include all types by default. |
+| **Automatic retention** | Keep all backups, the newest sets, or one per day, week, and month. Each attachment selection has its own history, so a text-only backup won’t replace one with all attachments. |
 | **Restore without starting over** | Restore just messages, just calls, or both. The app checks encrypted archives before writing any records and skips detected duplicates. |
 
 ## A look inside
