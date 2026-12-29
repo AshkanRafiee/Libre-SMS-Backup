@@ -13,8 +13,9 @@ public final class AttachmentFilter {
         return (end < 0 ? type : type.substring(0, end)).trim();
     }
 
-    public static boolean isMessageText(String type) {
-        return "text/plain".equalsIgnoreCase(type) || "text/html".equalsIgnoreCase(type);
+    public static boolean isMessageText(String type, String disposition) {
+        return ("text/plain".equalsIgnoreCase(type) || "text/html".equalsIgnoreCase(type))
+                && !"attachment".equalsIgnoreCase(mmsType(disposition));
     }
 
     public static boolean includes(int mask, String mime) {

@@ -88,7 +88,8 @@ final class MmsIdentity {
                     if (mask != AttachmentFilter.ALL) {
                         String type = AttachmentFilter.mmsType(values.getAsString("ct"));
                         if ("application/smil".equalsIgnoreCase(type)) continue;
-                        if (!AttachmentFilter.isMessageText(type) && !AttachmentFilter.includes(mask, type)) {
+                        if (!AttachmentFilter.isMessageText(type, values.getAsString("cd"))
+                                && !AttachmentFilter.includes(mask, type)) {
                             excluded = true;
                             continue;
                         }
@@ -96,7 +97,8 @@ final class MmsIdentity {
                     String binaryDigest = null;
                     // AOSP stores plain text and SMIL in the row; a populated path still
                     // requires checking the stream on providers that store these as files.
-                    if (!storesInline(values.getAsString("ct")) || hasPath(cursor, dataColumn)) {
+                    if (!storesInline(values.getAsString("ct")) || hasPath(cursor, dataColumn)
+                            || values.get("text") == null) {
                         if (idColumn < 0 || cursor.isNull(idColumn))
                             throw new IOException("MMS part identifier unavailable");
                         if (buffer == null) buffer = new byte[32 * 1024];

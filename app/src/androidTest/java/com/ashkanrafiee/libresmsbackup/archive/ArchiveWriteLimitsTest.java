@@ -275,6 +275,27 @@ public class ArchiveWriteLimitsTest extends TestCase {
         }
     }
 
+    public void testEncryptedFilterExcludesAttachedDocumentsAndKeepsInlineCaptions() throws Exception {
+        if (context == null) return;
+        provider.mmsRows = row(new String[]{"_id", "date"}, 1L, 123L);
+        MatrixCursor parts = row(new String[]{"_id", "ct", "cd", "text"},
+                1L, "text/plain", "Attachment; filename=notes.txt", "private");
+        parts.addRow(new Object[]{2L, "text/html", "attachment", "document"});
+        parts.addRow(new Object[]{null, "Text/Plain; charset=utf-8", "inline", "caption"});
+        parts.addRow(new Object[]{null, "text/html", null, "formatted"});
+        provider.parts = parts;
+        char[] password = "test-password".toCharArray();
+        ArchiveFormat.BackupSummary summary = ArchiveFormat.create(context, DESTINATION, password, true,
+                true, false, false, null, 0);
+        assertTrue(provider.opened.isEmpty());
+        assertEquals(2, summary.excludedAttachments);
+        assertEquals(0, summary.omittedAttachments);
+        try (ArchiveFormat.PreparedRestore prepared = ArchiveFormat.prepareRestore(context, DESTINATION, password)) {
+            assertTrue(prepared.encrypted);
+            assertEquals(1, prepared.summary.mmsCount);
+        }
+    }
+
     public void testFilterSkipsEmptyMmsAndAdjustsProgress() throws Exception {
         if (context == null) return;
         provider.mmsRows = row(new String[]{"_id", "sub"}, 1L, "  ");

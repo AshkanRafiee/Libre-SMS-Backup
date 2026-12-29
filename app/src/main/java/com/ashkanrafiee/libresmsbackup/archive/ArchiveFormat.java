@@ -534,7 +534,7 @@ public final class ArchiveFormat {
             if (progress != null) progress.listener.checkCancelled();
             String type = AttachmentFilter.mmsType(stringColumn(parts, "ct"));
             if ("application/smil".equalsIgnoreCase(type)) continue;
-            if (AttachmentFilter.isMessageText(type)) {
+            if (AttachmentFilter.isMessageText(type, stringColumn(parts, "cd"))) {
                 String text = stringColumn(parts, "text");
                 // Some providers expose only the stream ID, without a path or inline text.
                 int id = parts.getColumnIndex("_id");
@@ -561,7 +561,8 @@ public final class ArchiveFormat {
                 String type = AttachmentFilter.mmsType(stringColumn(cursor, "ct"));
                 if ("application/smil".equalsIgnoreCase(type)) {
                     if (changed) continue;
-                } else if (!AttachmentFilter.isMessageText(type) && !AttachmentFilter.includes(attachments.mask, type)) {
+                } else if (!AttachmentFilter.isMessageText(type, stringColumn(cursor, "cd"))
+                        && !AttachmentFilter.includes(attachments.mask, type)) {
                     continue;
                 }
             }
@@ -585,7 +586,8 @@ public final class ArchiveFormat {
     }
 
     public static boolean storesMmsPartInline(String contentType) {
-        return "text/plain".equals(contentType) || "application/smil".equals(contentType);
+        String type = AttachmentFilter.mmsType(contentType);
+        return AttachmentFilter.isMessageText(type, null) || "application/smil".equalsIgnoreCase(type);
     }
 
     private static boolean hasExternalMmsData(Cursor cursor) {
