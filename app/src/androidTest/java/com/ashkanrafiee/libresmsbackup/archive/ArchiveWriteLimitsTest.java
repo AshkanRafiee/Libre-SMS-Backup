@@ -281,6 +281,7 @@ public class ArchiveWriteLimitsTest extends TestCase {
         MatrixCursor parts = row(new String[]{"_id", "ct", "cd", "text"},
                 1L, "text/plain", "Attachment; filename=notes.txt", "private");
         parts.addRow(new Object[]{2L, "text/html", "attachment", "document"});
+        parts.addRow(new Object[]{3L, "application/smil", "attachment", "standalone"});
         parts.addRow(new Object[]{null, "Text/Plain; charset=utf-8", "inline", "caption"});
         parts.addRow(new Object[]{null, "text/html", null, "formatted"});
         provider.parts = parts;
@@ -288,7 +289,7 @@ public class ArchiveWriteLimitsTest extends TestCase {
         ArchiveFormat.BackupSummary summary = ArchiveFormat.create(context, DESTINATION, password, true,
                 true, false, false, null, 0);
         assertTrue(provider.opened.isEmpty());
-        assertEquals(2, summary.excludedAttachments);
+        assertEquals(3, summary.excludedAttachments);
         assertEquals(0, summary.omittedAttachments);
         try (ArchiveFormat.PreparedRestore prepared = ArchiveFormat.prepareRestore(context, DESTINATION, password)) {
             assertTrue(prepared.encrypted);

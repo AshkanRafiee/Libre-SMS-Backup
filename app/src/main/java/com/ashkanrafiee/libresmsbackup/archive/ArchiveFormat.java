@@ -533,8 +533,9 @@ public final class ArchiveFormat {
             checkInterrupted();
             if (progress != null) progress.listener.checkCancelled();
             String type = AttachmentFilter.mmsType(stringColumn(parts, "ct"));
-            if ("application/smil".equalsIgnoreCase(type)) continue;
-            if (AttachmentFilter.isMessageText(type, stringColumn(parts, "cd"))) {
+            String disposition = stringColumn(parts, "cd");
+            if (AttachmentFilter.isPresentation(type, disposition)) continue;
+            if (AttachmentFilter.isMessageText(type, disposition)) {
                 String text = stringColumn(parts, "text");
                 // Some providers expose only the stream ID, without a path or inline text.
                 int id = parts.getColumnIndex("_id");
@@ -559,9 +560,10 @@ public final class ArchiveFormat {
             checkInterrupted();
             if (attachments.mask != AttachmentFilter.ALL) {
                 String type = AttachmentFilter.mmsType(stringColumn(cursor, "ct"));
-                if ("application/smil".equalsIgnoreCase(type)) {
+                String disposition = stringColumn(cursor, "cd");
+                if (AttachmentFilter.isPresentation(type, disposition)) {
                     if (changed) continue;
-                } else if (!AttachmentFilter.isMessageText(type, stringColumn(cursor, "cd"))
+                } else if (!AttachmentFilter.isMessageText(type, disposition)
                         && !AttachmentFilter.includes(attachments.mask, type)) {
                     continue;
                 }

@@ -18,6 +18,10 @@ public final class AttachmentFilter {
                 && !"attachment".equalsIgnoreCase(mmsType(disposition));
     }
 
+    public static boolean isPresentation(String type, String disposition) {
+        return "application/smil".equalsIgnoreCase(type) && !"attachment".equalsIgnoreCase(mmsType(disposition));
+    }
+
     public static boolean includes(int mask, String mime) {
         if (mask == ALL) return true;
         String type = mime == null ? "" : mime.trim();

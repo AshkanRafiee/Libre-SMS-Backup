@@ -87,8 +87,9 @@ final class MmsIdentity {
                     ContentValues values = readRow(cursor, PART_COLUMNS);
                     if (mask != AttachmentFilter.ALL) {
                         String type = AttachmentFilter.mmsType(values.getAsString("ct"));
-                        if ("application/smil".equalsIgnoreCase(type)) continue;
-                        if (!AttachmentFilter.isMessageText(type, values.getAsString("cd"))
+                        String disposition = values.getAsString("cd");
+                        if (AttachmentFilter.isPresentation(type, disposition)) continue;
+                        if (!AttachmentFilter.isMessageText(type, disposition)
                                 && !AttachmentFilter.includes(mask, type)) {
                             excluded = true;
                             continue;
