@@ -85,13 +85,21 @@ public final class ArchiveFormat {
     public static BackupSummary create(Context context, Uri destination, char[] password,
             boolean encrypted, boolean includeSms, boolean includeCalls,
             boolean includeRestrictedMessages, BackupProgressListener listener) throws Exception {
+        return create(context, destination, password, encrypted, includeSms, includeCalls,
+                includeRestrictedMessages, listener, AttachmentFilter.ALL);
+    }
+
+    public static BackupSummary create(Context context, Uri destination, char[] password,
+            boolean encrypted, boolean includeSms, boolean includeCalls,
+            boolean includeRestrictedMessages, BackupProgressListener listener, int attachmentMask) throws Exception {
         if (destination == null || (encrypted && password == null)) throw new IllegalArgumentException();
         File temp = null;
         boolean locked = false;
         boolean internal = false;
         BackupSummary summary;
-        AttachmentCounts attachments = new AttachmentCounts();
+        AttachmentCounts attachments = new AttachmentCounts(attachmentMask);
         try {
+            if ((attachmentMask & ~AttachmentFilter.ALL) != 0) throw new IllegalArgumentException("invalid attachment mask");
             try {
                 while (!ARCHIVE_LOCK.tryLock(100, TimeUnit.MILLISECONDS)) {
                     if (listener != null) listener.checkCancelled();
@@ -136,7 +144,7 @@ public final class ArchiveFormat {
                 json.endObject();
                 json.flush();
                 boolean checkAccess = includeSms && (mms == null || (smsCount == 0 && SmsAccess.isRestricted(context)));
-                summary = new BackupSummary(smsCount, callCount, mmsCount, rcsCount, attachments.omitted, checkAccess);
+                summary = new BackupSummary(smsCount, callCount, mmsCount, rcsCount, attachments, checkAccess);
                 // Closing JsonWriter also finalizes the encrypted payload.
             }
             checkInterrupted();
@@ -401,10 +409,6 @@ public final class ArchiveFormat {
                 checkInterrupted();
                 if (messages.isNull(idIndex)) continue;
                 String ref = String.valueOf(messages.getLong(idIndex));
-                MmsMetadata metadata = new MmsMetadata(ref);
-                json.beginObject();
-                json.name("ref").value(ref);
-                json.name("row"); writeCursorRow(json, messages, metadata, RowKind.MMS);
                 int dateIndex = messages.getColumnIndex("date");
                 Long date = dateIndex < 0 || messages.isNull(dateIndex) ? null
                         : providerInteger(messages, dateIndex, RowKind.MMS, "date");
@@ -412,14 +416,36 @@ public final class ArchiveFormat {
                 if (date == null && dateIndex >= 0 && !messages.isNull(dateIndex)) {
                     throw new IOException("invalid MMS date");
                 }
-                if (date != null) {
-                    long dateMs = mmsSecondsToMillis(date);
-                    metadata.add(",\"dateMs\":".length() + Long.toString(dateMs).length());
-                    json.name("dateMs").value(dateMs);
+                MmsMetadata metadata = new MmsMetadata(ref);
+                Uri uri = Uri.parse("content://mms/" + ref + "/part");
+                try (Cursor parts = context.getContentResolver().query(uri, null, null, null, "seq ASC")) {
+                    if (parts == null) throw new IOException("MMS parts provider unavailable");
+                    int before = attachments.excluded;
+                    if (attachments.mask != AttachmentFilter.ALL
+                            && !keepMms(messages, parts, attachments, progress)) {
+                        attachments.skippedMms++;
+                        if (progress != null) progress.recordSkipped();
+                        continue;
+                    }
+                    json.beginObject();
+                    json.name("ref").value(ref);
+                    json.name("row"); writeCursorRow(json, messages, metadata, RowKind.MMS);
+                    if (date != null) {
+                        long dateMs = mmsSecondsToMillis(date);
+                        metadata.add(",\"dateMs\":".length() + Long.toString(dateMs).length());
+                        json.name("dateMs").value(dateMs);
+                    }
+                    boolean changed = attachments.excluded != before;
+                    if (changed) {
+                        metadata.add(",\"attachmentMask\":".length() + Integer.toString(attachments.mask).length());
+                        json.name("attachmentMask").value(attachments.mask);
+                    }
+                    json.name("parts").beginArray();
+                    writeMmsParts(context, json, payload, ref, metadata, attachments, progress, parts, changed);
+                    json.endArray();
+                } catch (SecurityException | IllegalArgumentException e) {
+                    throw new IOException("MMS parts cannot be read", e);
                 }
-                json.name("parts").beginArray();
-                writeMmsParts(context, json, payload, ref, metadata, attachments, progress);
-                json.endArray();
                 json.name("addresses").beginArray();
                 writeMmsAddresses(context, json, ref, metadata);
                 json.endArray();
@@ -493,35 +519,79 @@ public final class ArchiveFormat {
         }
     }
 
-    private static void writeMmsParts(Context context, JsonWriter json, AttachmentJsonOutput payload,
-            String ref, MmsMetadata metadata, AttachmentCounts attachments, ExportProgress progress)
-            throws IOException {
-        Uri uri = Uri.parse("content://mms/" + ref + "/part");
-        try (Cursor cursor = context.getContentResolver().query(uri, null, null, null, "seq ASC")) {
-            if (cursor == null) throw new IOException("MMS parts provider unavailable");
-            while (cursor.moveToNext()) {
-                checkInterrupted();
-                metadata.addChild(ref);
-                json.beginObject();
-                json.name("messageRef").value(ref);
-                json.name("row"); writeCursorRow(json, cursor, metadata, RowKind.PROVIDER);
-                int id = cursor.getColumnIndex("_id");
-                int type = cursor.getColumnIndex("ct");
-                String contentType = type < 0 ? null : cursor.getString(type);
-                int text = cursor.getColumnIndex("text");
-                boolean savedInline = storesMmsPartInline(contentType)
-                        && text >= 0 && !cursor.isNull(text) && !hasExternalMmsData(cursor);
-                boolean saved = id >= 0 && !cursor.isNull(id) && writeProviderData(context, json, payload,
-                        Uri.parse("content://mms/part/" + cursor.getLong(id)), metadata, progress);
-                if (!saved && !savedInline) {
-                    metadata.add(",\"attachmentOmitted\":true".length());
-                    json.name("attachmentOmitted").value(true);
-                    attachments.omitted++;
-                }
-                json.endObject();
+    private static String stringColumn(Cursor cursor, String name) {
+        int index = cursor.getColumnIndex(name);
+        return index >= 0 && cursor.getType(index) == Cursor.FIELD_TYPE_STRING ? cursor.getString(index) : null;
+    }
+
+    private static String mmsType(Cursor parts) {
+        String type = stringColumn(parts, "ct");
+        if (type == null) return null;
+        int end = type.indexOf(';');
+        return (end < 0 ? type : type.substring(0, end)).trim();
+    }
+
+    private static boolean isMessageText(String type) {
+        return "text/plain".equalsIgnoreCase(type) || "text/html".equalsIgnoreCase(type);
+    }
+
+    // Inspect the same cursor before emitting the parent. SMIL may precede the media it references.
+    private static boolean keepMms(Cursor message, Cursor parts, AttachmentCounts attachments,
+            ExportProgress progress) throws IOException {
+        int before = attachments.excluded;
+        boolean hasContent = false;
+        while (parts.moveToNext()) {
+            checkInterrupted();
+            if (progress != null) progress.listener.checkCancelled();
+            String type = mmsType(parts);
+            if ("application/smil".equalsIgnoreCase(type)) continue;
+            if (isMessageText(type)) {
+                String text = stringColumn(parts, "text");
+                // Some providers expose only the stream ID, without a path or inline text.
+                int id = parts.getColumnIndex("_id");
+                hasContent |= hasExternalMmsData(parts) || (text == null
+                        ? id >= 0 && !parts.isNull(id) : !text.trim().isEmpty());
+            } else if (AttachmentFilter.includes(attachments.mask, type)) {
+                hasContent = true;
+            } else {
+                attachments.excluded++;
             }
-        } catch (SecurityException | IllegalArgumentException e) {
-            throw new IOException("MMS parts cannot be read", e);
+        }
+        parts.moveToPosition(-1);
+        if (before == attachments.excluded || hasContent) return true;
+        String subject = stringColumn(message, "sub");
+        return subject != null && !subject.trim().isEmpty() && !"(no subject)".equalsIgnoreCase(subject.trim());
+    }
+
+    private static void writeMmsParts(Context context, JsonWriter json, AttachmentJsonOutput payload,
+            String ref, MmsMetadata metadata, AttachmentCounts attachments, ExportProgress progress,
+            Cursor cursor, boolean changed) throws IOException {
+        while (cursor.moveToNext()) {
+            checkInterrupted();
+            if (attachments.mask != AttachmentFilter.ALL) {
+                String type = mmsType(cursor);
+                if ("application/smil".equalsIgnoreCase(type)) {
+                    if (changed) continue;
+                } else if (!isMessageText(type) && !AttachmentFilter.includes(attachments.mask, type)) {
+                    continue;
+                }
+            }
+            metadata.addChild(ref);
+            json.beginObject();
+            json.name("messageRef").value(ref);
+            json.name("row"); writeCursorRow(json, cursor, metadata, RowKind.PROVIDER);
+            int id = cursor.getColumnIndex("_id");
+            int text = cursor.getColumnIndex("text");
+            boolean savedInline = storesMmsPartInline(stringColumn(cursor, "ct"))
+                    && text >= 0 && !cursor.isNull(text) && !hasExternalMmsData(cursor);
+            boolean saved = id >= 0 && !cursor.isNull(id) && writeProviderData(context, json, payload,
+                    Uri.parse("content://mms/part/" + cursor.getLong(id)), metadata, progress);
+            if (!saved && !savedInline) {
+                metadata.add(",\"attachmentOmitted\":true".length());
+                json.name("attachmentOmitted").value(true);
+                attachments.omitted++;
+            }
+            json.endObject();
         }
     }
 
@@ -670,6 +740,16 @@ public final class ArchiveFormat {
             try (Cursor files = queryRcsFiles(context)) {
                 if (files != null) while (files.moveToNext()) {
                     checkInterrupted();
+                    if (attachments.mask != AttachmentFilter.ALL) {
+                        if (progress != null) progress.listener.checkCancelled();
+                        String mime = stringColumn(files, "content_type");
+                        if (mime == null) mime = stringColumn(files, "mime_type");
+                        if (mime == null) mime = stringColumn(files, "ct");
+                        if (!AttachmentFilter.includes(attachments.mask, mime)) {
+                            attachments.excluded++;
+                            continue;
+                        }
+                    }
                     json.beginObject();
                     json.name("row"); writeCursorRow(json, files, null, RowKind.PROVIDER);
                     int id = files.getColumnIndex("_id");
@@ -766,7 +846,7 @@ public final class ArchiveFormat {
 
     private static final class ExportProgress {
         private final BackupProgressListener listener;
-        private final int total;
+        private int total;
         private int exported;
 
         ExportProgress(BackupProgressListener listener, Cursor sms, Cursor calls, Cursor mms, Cursor chats)
@@ -780,6 +860,10 @@ public final class ArchiveFormat {
 
         void recordWritten() {
             listener.onProgress(++exported, total);
+        }
+
+        void recordSkipped() {
+            if (total > 0) listener.onProgress(exported, --total);
         }
 
         private static int rowCount(Cursor cursor) {
@@ -810,20 +894,29 @@ public final class ArchiveFormat {
         public final int mmsCount;
         public final int rcsCount;
         public final int omittedAttachments;
+        public final int excludedAttachments;
+        public final int skippedMms;
         public final boolean checkAccess;
-        BackupSummary(int smsCount, int callCount, int mmsCount, int rcsCount, int omittedAttachments,
+        BackupSummary(int smsCount, int callCount, int mmsCount, int rcsCount, AttachmentCounts attachments,
                 boolean checkAccess) {
             this.smsCount = smsCount;
             this.callCount = callCount;
             this.mmsCount = mmsCount;
             this.rcsCount = rcsCount;
-            this.omittedAttachments = omittedAttachments;
+            this.omittedAttachments = attachments.omitted;
+            this.excludedAttachments = attachments.excluded;
+            this.skippedMms = attachments.skippedMms;
             this.checkAccess = checkAccess;
         }
     }
 
     private static final class AttachmentCounts {
+        final int mask;
         int omitted;
+        int excluded;
+        int skippedMms;
+
+        AttachmentCounts(int mask) { this.mask = mask; }
     }
 
     public static final class MetadataLimitException extends IOException {

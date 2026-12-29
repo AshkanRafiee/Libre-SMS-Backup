@@ -249,6 +249,107 @@ public class ArchiveWriteLimitsTest extends TestCase {
         }
     }
 
+    public void testFilterKeepsFileBackedTextWithoutOpeningRemovedParts() throws Exception {
+        if (context == null) return;
+        provider.mmsRows = row(new String[]{"_id", "date"}, 1L, 123L);
+        provider.attachment = File.createTempFile("archive-text-", ".txt", context.getCacheDir());
+        Files.write(provider.attachment.toPath(), new byte[]{'a', 'b'});
+        MatrixCursor parts = row(new String[]{"_id", "ct", "text", "_data"},
+                2L, "application/smil", "stale presentation", null);
+        parts.addRow(new Object[]{1L, "text/plain", "", "provider-file"});
+        parts.addRow(new Object[]{3L, "image/png", repeated('x', TOKEN_BYTES), null});
+        provider.parts = parts;
+        ArchiveFormat.BackupSummary summary = createFiltered(0);
+        assertEquals(1, summary.mmsCount);
+        assertEquals(1, summary.excludedAttachments);
+        assertEquals(0, summary.skippedMms);
+        assertEquals(0, summary.omittedAttachments);
+        assertEquals(Collections.singletonList("content://mms/part/1"), provider.opened);
+        String archive = new String(Files.readAllBytes(provider.archive.toPath()), StandardCharsets.UTF_8);
+        assertTrue(archive.contains("\"dateMs\":123000,\"attachmentMask\":0,\"parts\":["));
+        assertTrue(archive.contains("\"dataBase64\":\"YWI=\""));
+        assertFalse(archive.contains("image/png"));
+        assertFalse(archive.contains("smil"));
+        try (ArchiveFormat.PreparedRestore prepared = ArchiveFormat.prepareRestore(context, DESTINATION, new char[0])) {
+            assertEquals(1, prepared.summary.mmsCount);
+        }
+    }
+
+    public void testFilterSkipsEmptyMmsAndAdjustsProgress() throws Exception {
+        if (context == null) return;
+        provider.mmsRows = row(new String[]{"_id", "sub"}, 1L, "  ");
+        MatrixCursor parts = row(new String[]{"_id", "ct", "text"}, 1L, "video/mp4", null);
+        parts.addRow(new Object[]{2L, "text/plain", "  "});
+        parts.addRow(new Object[]{3L, "application/smil", "presentation"});
+        provider.parts = parts;
+        List<String> progress = new ArrayList<>();
+        ArchiveFormat.BackupSummary summary = ArchiveFormat.create(context, DESTINATION, null, false,
+                true, false, false, (done, total) -> progress.add(done + "/" + total), 0);
+        assertEquals(Arrays.asList("0/1", "0/0"), progress);
+        assertEquals(0, summary.mmsCount);
+        assertEquals(1, summary.skippedMms);
+        assertEquals(1, summary.excludedAttachments);
+        assertEquals(0, summary.omittedAttachments);
+        assertTrue(provider.opened.isEmpty());
+        assertFalse(provider.queries.contains("content://mms/1/addr"));
+        assertTrue(parts.isClosed());
+    }
+
+    public void testFilterMediaOnlyMmsKeepsOnlySelectedTypes() throws Exception {
+        if (context == null) return;
+        provider.mms = true;
+        provider.parts = row(new String[]{"_id", "ct"}, 2L, "video/mp4");
+        assertEquals(1, createFiltered(AttachmentFilter.IMAGES).skippedMms);
+        assertTrue(provider.opened.isEmpty());
+        MatrixCursor parts = row(new String[]{"_id", "ct"}, 2L, "video/mp4");
+        parts.addRow(new Object[]{1L, "image/jpeg"});
+        provider.parts = parts;
+        ArchiveFormat.BackupSummary summary = createFiltered(AttachmentFilter.IMAGES);
+        assertEquals(1, summary.mmsCount);
+        assertEquals(1, summary.excludedAttachments);
+        assertEquals(1, summary.omittedAttachments);
+        assertEquals(Collections.singletonList("content://mms/part/1"), provider.opened);
+    }
+
+    public void testFilterPreservesSubjectAndUnchangedPresentation() throws Exception {
+        if (context == null) return;
+        provider.mmsRows = row(new String[]{"_id", "sub"}, 1L, "Meeting tomorrow");
+        provider.parts = row(new String[]{"_id", "ct"}, 1L, "audio/mpeg");
+        assertEquals(1, createFiltered(0).mmsCount);
+        String archive = new String(Files.readAllBytes(provider.archive.toPath()), StandardCharsets.UTF_8);
+        assertTrue(archive.contains("Meeting tomorrow"));
+        assertTrue(archive.contains("\"attachmentMask\":0,\"parts\":[]"));
+        provider.mmsRows = row(new String[]{"_id"}, 1L);
+        MatrixCursor parts = row(new String[]{"ct", "text"}, "application/smil", "presentation");
+        parts.addRow(new Object[]{"text/plain", "message"});
+        provider.parts = parts;
+        assertEquals(0, createFiltered(0).excludedAttachments);
+        archive = new String(Files.readAllBytes(provider.archive.toPath()), StandardCharsets.UTF_8);
+        assertTrue(archive.contains("presentation"));
+        assertTrue(archive.contains("message"));
+        assertFalse(archive.contains("attachmentMask"));
+    }
+
+    public void testFilterRcsFilesKeepsChatsAndCountsOnlyAttemptedFailures() throws Exception {
+        if (context == null) return;
+        provider.rcs = true;
+        MatrixCursor files = row(new String[]{"_id", "content_type", "name"}, 1L, "image/jpeg", "photo");
+        files.addRow(new Object[]{2L, null, "unknown file"});
+        provider.files = files;
+        ArchiveFormat.BackupSummary summary = createFiltered(AttachmentFilter.IMAGES);
+        assertEquals(1, summary.rcsCount);
+        assertEquals(1, summary.excludedAttachments);
+        assertEquals(1, summary.omittedAttachments);
+        assertEquals(Collections.singletonList("content://im/ft/1"), provider.opened);
+        String archive = new String(Files.readAllBytes(provider.archive.toPath()), StandardCharsets.UTF_8);
+        assertTrue(archive.contains("photo"));
+        assertFalse(archive.contains("unknown file"));
+    }
+
+    private ArchiveFormat.BackupSummary createFiltered(int mask) throws Exception {
+        return ArchiveFormat.create(context, DESTINATION, null, false, true, false, false, null, mask);
+    }
+
     public void testUnavailableRcsFileCountsAsOmittedAttachment() throws Exception {
         if (context == null) return;
         provider.rcs = true;
@@ -569,6 +670,8 @@ public class ArchiveWriteLimitsTest extends TestCase {
         boolean readOnly;
         File attachment;
         final List<String> queries = new ArrayList<>();
+        final List<String> opened = new ArrayList<>();
+        Cursor files;
         Cursor sms;
         Cursor calls;
         Cursor mmsRows;
@@ -605,6 +708,7 @@ public class ArchiveWriteLimitsTest extends TestCase {
                     if (rcsDenied) throw new SecurityException("RCS provider is not accessible");
                     return rcs ? row(new String[]{"body", "address"}, "RCS message", "2025550103") : null;
                 case "content://im/ft":
+                    if (files != null) return files;
                     return rcs ? row(new String[]{"_id"}, 1L) : null;
                 case "content://mms/1/part": return parts;
                 case "content://mms/1/addr":
@@ -616,6 +720,7 @@ public class ArchiveWriteLimitsTest extends TestCase {
         @Override public ParcelFileDescriptor openFile(Uri uri, String mode) throws FileNotFoundException {
             if (DESTINATION.equals(uri)) return ParcelFileDescriptor.open(archive,
                     readOnly ? ParcelFileDescriptor.MODE_READ_ONLY : ParcelFileDescriptor.parseMode(mode));
+            opened.add(uri.toString());
             if ("content://mms/part/1".equals(uri.toString()) && attachment != null)
                 return ParcelFileDescriptor.open(attachment, ParcelFileDescriptor.MODE_READ_ONLY);
             throw new FileNotFoundException();
