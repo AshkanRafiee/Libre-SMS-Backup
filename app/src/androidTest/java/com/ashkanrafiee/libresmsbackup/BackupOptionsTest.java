@@ -2,10 +2,36 @@ package com.ashkanrafiee.libresmsbackup;
 
 import androidx.test.platform.app.InstrumentationRegistry;
 
+import com.ashkanrafiee.libresmsbackup.archive.AttachmentFilter;
+
 import junit.framework.TestCase;
 
 /** Verifies that the hero/content selection is persisted for every backup entry point. */
 public class BackupOptionsTest extends TestCase {
+    public void testAttachmentDefaultsAndPartialSelection() {
+        android.content.Context target = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        android.content.Context context = new android.content.ContextWrapper(target) {
+            @Override public android.content.SharedPreferences getSharedPreferences(String name, int mode) {
+                return super.getSharedPreferences("scope_test_" + name, mode);
+            }
+        };
+        android.content.SharedPreferences prefs = context.getSharedPreferences("backup_options", 0);
+        prefs.edit().clear().apply();
+        try {
+            assertEquals(AttachmentFilter.ALL, BackupOptions.attachmentMask(context));
+            int partial = AttachmentFilter.IMAGES | AttachmentFilter.AUDIO;
+            BackupOptions.saveScope(context, true, true, false, false, partial);
+            assertEquals(0, BackupOptions.attachmentMask(context));
+            assertEquals(partial, BackupOptions.attachmentTypes(context));
+            BackupOptions.saveScope(context, false, true, false, true, partial);
+            assertEquals(0, BackupOptions.attachmentMask(context));
+            BackupOptions.setIncludeSms(context, true);
+            assertEquals(partial, BackupOptions.attachmentMask(context));
+        } finally {
+            prefs.edit().clear().apply();
+        }
+    }
+
     public void testEncryptionIsOffUntilExplicitlyEnabled() {
         android.content.Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
         android.content.SharedPreferences preferences = context.getSharedPreferences("backup_options", android.content.Context.MODE_PRIVATE);
