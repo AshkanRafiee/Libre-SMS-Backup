@@ -11,7 +11,14 @@
     <string name="status_last_backup">Dernière sauvegarde %1$s</string>
     <string name="backup_now">Sauvegarder maintenant</string>
     <string name="restore_button">Restaurer depuis une sauvegarde  ›</string>
-    <string name="scope_sms_short">SMS</string>
+    <string name="scope_sms_short">Messages</string>
+    <string name="scope_attachments">Pièces jointes</string>
+    <string name="scope_images">Images</string>
+    <string name="scope_videos">Vidéos</string>
+    <string name="scope_audio">Audio</string>
+    <string name="scope_other_files">Autres fichiers</string>
+    <string name="scope_attachment_count">Pièces jointes : %1$d/4</string>
+    <string name="scope_attachment_hint">Les MMS qui ne contiennent ni texte ni pièce jointe d’un type sélectionné sont ignorés.</string>
     <string name="scope_calls_short">Appels</string>
     <string name="scope_restricted_short">Restreints</string>
     <string name="section_restore">RESTAURER VOS DONNÉES</string>
@@ -80,7 +87,9 @@
     <string name="permission_title">Autorisations nécessaires</string>
     <string name="permission_backup_message">Libre SMS Backup a besoin d’un accès en lecture aux SMS et aux journaux d’appels pour créer une sauvegarde. Ces données ne sont jamais envoyées.</string>
     <string name="permission_denied">Autorisation refusée. Rien n’a été lu ni modifié.</string>
-    <string name="backup_choose_content">Sélectionnez d’abord les SMS ou les journaux d’appels à sauvegarder.</string>
+    <string name="backup_choose_content">Sélectionnez d’abord les messages ou les appels.</string>
+    <string name="backup_excluded_count">Pièces jointes exclues selon vos choix : %1$d</string>
+    <string name="backup_skipped_mms_count">MMS ignorés : %1$d</string>
     <string name="notice_backup_complete_title">Sauvegarde terminée</string>
     <string name="backup_saved_with_omissions">Sauvegarde enregistrée sans certaines pièces jointes</string>
     <string name="backup_omission_detail">%1$s Les MMS dont il manque des pièces jointes peuvent ne pas être restaurés.</string>
@@ -176,10 +185,10 @@
     </plurals>
     <string name="hero_tagline">Vos messages et appels, gardés sous votre contrôle.</string>
     <string name="scope_title">Contenu de la sauvegarde</string>
-    <string name="scope_subtitle">Choisir les SMS, appels ou messages restreints</string>
+    <string name="scope_subtitle">Choisir les messages, les pièces jointes et les appels</string>
     <string name="scope_none">Rien de sélectionné</string>
     <string name="scope_dialog_title">Contenu de la sauvegarde</string>
-    <string name="scope_dialog_message">Choisissez le contenu des sauvegardes manuelles. Les messages restreints sont généralement des messages RCS chiffrés de bout en bout stockés dans le fournisseur de téléphonie Android. Android peut exiger que Libre SMS Backup soit l’application SMS par défaut pour les lire. Les sélectionner désactive les sauvegardes planifiées.</string>
+    <string name="scope_dialog_message">Ces choix s’appliquent aux sauvegardes manuelles et planifiées. Les règles de rétention ne suppriment que les anciennes sauvegardes ayant les mêmes paramètres de contenu.</string>
     <string name="status_manual_backup">Sauvegarde manuelle</string>
     <string name="status_scheduled_backup">Sauvegarde planifiée</string>
     <string name="status_backup_failed">Échec de la sauvegarde %1$s</string>
@@ -218,7 +227,7 @@
     <string name="scheduled_error_restricted_messages">les sauvegardes planifiées ne peuvent pas inclure les messages restreints sans accès spécial Android</string>
     <string name="scope_sms_subtitle">Inclut les SMS ainsi que les MMS et RCS disponibles. Les messages restreints nécessitent l’option séparée.</string>
     <string name="scope_calls_subtitle">Inclut l’historique de vos appels.</string>
-    <string name="restricted_messages_subtitle">Ajoute les messages masqués à la sauvegarde SMS ; il s’agit généralement de messages RCS chiffrés de bout en bout masqués par Android aux applications SMS qui ne sont pas par défaut.</string>
+    <string name="restricted_messages_subtitle">Inclut le contenu de l’option « Messages » et y ajoute les messages restreints, généralement des messages RCS chiffrés. Android peut vous demander de changer d’application SMS par défaut.</string>
     <string name="restricted_schedule_restored_title">Sauvegarde planifiée restaurée</string>
     <string name="restricted_schedule_restored_message">Les paramètres précédents de votre planification ont été restaurés maintenant que les messages restreints sont désactivés.</string>
     <string name="schedule_encryption_optional_title">Utiliser le chiffrement pour les sauvegardes planifiées ?</string>

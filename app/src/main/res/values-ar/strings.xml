@@ -11,7 +11,7 @@
     <string name="status_last_backup">آخر نسخة احتياطية %1$s</string>
     <string name="backup_now">نسخ احتياطي الآن</string>
     <string name="restore_button">استعادة من نسخة احتياطية</string>
-    <string name="scope_sms_short">SMS</string>
+    <string name="scope_sms_short">الرسائل</string>
     <string name="scope_calls_short">مكالمات</string>
     <string name="scope_restricted_short">مقيّدة</string>
     <string name="section_restore">استعادة سجلاتك</string>
@@ -80,7 +80,9 @@
     <string name="permission_title">الأذونات مطلوبة</string>
     <string name="permission_backup_message">يحتاج Libre SMS Backup إلى إذن قراءة رسائل SMS وسجلات المكالمات لإنشاء نسخة احتياطية. ولا يرسل هذه البيانات إلى أي مكان.</string>
     <string name="permission_denied">لم يُمنح الإذن. لم تتم قراءة أو تغيير أي شيء.</string>
-    <string name="backup_choose_content">اختر أولًا رسائل SMS أو سجلات المكالمات لنسخها.</string>
+    <string name="backup_choose_content">اختر الرسائل أو المكالمات أولًا.</string>
+    <string name="backup_excluded_count">المرفقات المستبعدة حسب اختيارك: %1$d</string>
+    <string name="backup_skipped_mms_count">رسائل MMS التي تم تخطيها: %1$d</string>
     <string name="notice_backup_complete_title">اكتملت النسخة الاحتياطية</string>
     <string name="backup_saved_with_omissions">حُفظت النسخة الاحتياطية من دون بعض المرفقات</string>
     <string name="backup_omission_detail">%1$s قد يتعذّر استعادة رسائل MMS ذات المرفقات المفقودة.</string>
@@ -184,10 +186,17 @@
     </plurals>
     <string name="hero_tagline">رسائلك ومكالماتك تبقى تحت سيطرتك.</string>
     <string name="scope_title">محتوى النسخة الاحتياطية</string>
-    <string name="scope_subtitle">اختر الرسائل أو المكالمات أو الرسائل المقيّدة</string>
+    <string name="scope_subtitle">اختر الرسائل والمرفقات والمكالمات</string>
     <string name="scope_none">لم يتم اختيار شيء</string>
     <string name="scope_dialog_title">محتوى النسخة الاحتياطية</string>
-    <string name="scope_dialog_message">اختر محتوى النسخ اليدوية. الرسائل المقيّدة هي عادةً رسائل RCS مشفّرة من الطرف إلى الطرف ومخزّنة في موفر الاتصالات في Android. قد يتطلب Android أن يكون Libre SMS Backup تطبيق الرسائل الافتراضي لقراءتها. يؤدي اختيار الرسائل المقيّدة إلى إيقاف النسخ المجدولة.</string>
+    <string name="scope_dialog_message">تسري هذه الخيارات على النسخ اليدوية والمجدولة. تحذف سياسة الاحتفاظ بالنسخ فقط النسخ الأقدم التي تتطابق إعدادات محتواها مع هذه الخيارات.</string>
+    <string name="scope_attachments">المرفقات</string>
+    <string name="scope_images">الصور</string>
+    <string name="scope_videos">مقاطع الفيديو</string>
+    <string name="scope_audio">الصوتيات</string>
+    <string name="scope_other_files">ملفات أخرى</string>
+    <string name="scope_attachment_count">المرفقات: %1$d/4</string>
+    <string name="scope_attachment_hint">يتم تخطي رسائل MMS التي لا تحتوي على نص ولا على مرفقات من الأنواع المحددة.</string>
     <string name="status_manual_backup">نسخة يدوية</string>
     <string name="status_scheduled_backup">نسخة مجدولة</string>
     <string name="status_backup_failed">فشلت النسخة الاحتياطية %1$s</string>
@@ -226,7 +235,7 @@
     <string name="scheduled_error_restricted_messages">لا يمكن للنسخ المجدولة أن تتضمن رسائل مقيّدة دون وصول خاص من Android</string>
     <string name="scope_sms_subtitle">يتضمن الرسائل وسجلات MMS وRCS المتاحة. تتطلب الرسائل المقيّدة الخيار المنفصل.</string>
     <string name="scope_calls_subtitle">يتضمن سجل مكالماتك الهاتفية.</string>
-    <string name="restricted_messages_subtitle">يضيف الرسائل المخفية إلى نسخة الرسائل؛ وهي عادةً رسائل RCS مشفّرة من الطرف إلى الطرف يخفيها Android عن التطبيقات التي ليست تطبيق الرسائل الافتراضي.</string>
+    <string name="restricted_messages_subtitle">يشمل محتوى خيار «الرسائل» ويضيف الرسائل المقيّدة، وهي عادةً رسائل RCS مشفّرة. قد يتطلب Android تغيير تطبيق الرسائل الافتراضي.</string>
     <string name="restricted_schedule_restored_title">تمت استعادة النسخة المجدولة</string>
     <string name="restricted_schedule_restored_message">تمت استعادة إعدادات الجدولة السابقة بعد تعطيل الرسائل المقيّدة.</string>
     <string name="schedule_encryption_optional_title">استخدام التشفير للنسخ الاحتياطية المجدولة؟</string>

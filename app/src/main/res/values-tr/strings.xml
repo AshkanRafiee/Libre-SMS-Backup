@@ -11,7 +11,14 @@
     <string name="status_last_backup">Son yedekleme %1$s</string>
     <string name="backup_now">Şimdi yedekle</string>
     <string name="restore_button">Yedekten geri yükle</string>
-    <string name="scope_sms_short">SMS</string>
+    <string name="scope_sms_short">Mesajlar</string>
+    <string name="scope_attachments">Ekler</string>
+    <string name="scope_images">Görseller</string>
+    <string name="scope_videos">Videolar</string>
+    <string name="scope_audio">Ses</string>
+    <string name="scope_other_files">Diğer dosyalar</string>
+    <string name="scope_attachment_count">Ekler: %1$d/4</string>
+    <string name="scope_attachment_hint">Metin veya seçilen türlerde ek içermeyen MMS’ler atlanır.</string>
     <string name="scope_calls_short">Aramalar</string>
     <string name="scope_restricted_short">Kısıtlı</string>
     <string name="section_restore">KAYITLARI GERİ GETİR</string>
@@ -84,7 +91,9 @@
     <string name="permission_title">İzinler gerekli</string>
     <string name="permission_backup_message">Libre SMS Backup uygulamasının yedekleme oluşturmak için SMS ve arama kayıtlarına okuma erişimi gerekir. Bu verileri hiçbir yere göndermez.</string>
     <string name="permission_denied">İzin verilmedi. Hiçbir şey okunmadı veya değiştirilmedi.</string>
-    <string name="backup_choose_content">Önce yedeklenecek SMS mesajlarını veya arama kayıtlarını seçin.</string>
+    <string name="backup_choose_content">Önce mesajları veya aramaları seçin.</string>
+    <string name="backup_excluded_count">Seçiminize göre hariç tutulan ekler: %1$d</string>
+    <string name="backup_skipped_mms_count">Atlanan MMS sayısı: %1$d</string>
     <string name="notice_backup_complete_title">Yedekleme tamamlandı</string>
     <string name="backup_saved_with_omissions">Yedek bazı ekler olmadan kaydedildi</string>
     <string name="backup_omission_detail">%1$s Ekleri eksik MMS iletileri geri yüklenemeyebilir.</string>
@@ -180,10 +189,10 @@
     </plurals>
     <string name="hero_tagline">Mesajlarınız ve aramalarınız sizin kontrolünüzde.</string>
     <string name="scope_title">Yedekleme içeriği</string>
-    <string name="scope_subtitle">SMS, arama veya kısıtlı mesajları seçin</string>
+    <string name="scope_subtitle">Mesajları, ekleri ve aramaları seçin</string>
     <string name="scope_none">Hiçbiri seçilmedi</string>
     <string name="scope_dialog_title">Yedekleme içeriği</string>
-    <string name="scope_dialog_message">Manuel yedeklerin içeriğini seçin. Kısıtlı mesajlar genellikle Android telefon sağlayıcısında depolanan uçtan uca şifreli RCS mesajlarıdır. Android bunları okumak için Libre SMS Backup uygulamasının varsayılan SMS uygulaması olmasını gerektirebilir. Kısıtlı mesajları seçmek zamanlanmış yedeklemeleri kapatır.</string>
+    <string name="scope_dialog_message">Bu seçimler manuel ve zamanlanmış yedeklemeler için geçerlidir. Saklama kuralları yalnızca aynı içerik ayarlarına sahip eski yedekleri siler.</string>
     <string name="status_manual_backup">Manuel yedekleme</string>
     <string name="status_scheduled_backup">Zamanlanmış yedekleme</string>
     <string name="status_backup_failed">Yedekleme başarısız %1$s</string>
@@ -222,7 +231,7 @@
     <string name="scheduled_error_restricted_messages">zamanlanmış yedeklemeler özel Android erişimi olmadan kısıtlı mesajları içeremez</string>
     <string name="scope_sms_subtitle">SMS ile birlikte kullanılabilir MMS ve RCS kayıtlarını içerir. Kısıtlı mesajlar için ayrı seçenek gerekir.</string>
     <string name="scope_calls_subtitle">Telefon arama geçmişinizi içerir.</string>
-    <string name="restricted_messages_subtitle">Gizli mesajları SMS yedeğine ekler; genellikle Android’in varsayılan SMS uygulaması olmayan uygulamalardan gizlediği uçtan uca şifreli RCS mesajlarıdır.</string>
+    <string name="restricted_messages_subtitle">“Mesajlar” seçeneğinin içeriğine ek olarak kısıtlı mesajları da içerir. Bunlar genellikle şifreli RCS mesajlarıdır. Android, varsayılan SMS uygulamanızı değiştirmenizi gerektirebilir.</string>
     <string name="restricted_schedule_restored_title">Zamanlanmış yedekleme geri yüklendi</string>
     <string name="restricted_schedule_restored_message">Kısıtlı mesajlar kapatıldığı için önceki zamanlama ayarlarınız geri yüklendi.</string>
     <string name="restricted_default_sms_title">Kısıtlı mesajlara erişime izin ver</string>

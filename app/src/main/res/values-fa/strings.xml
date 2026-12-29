@@ -11,7 +11,7 @@
     <string name="status_last_backup">آخرین پشتیبان %1$s</string>
     <string name="backup_now">هم‌اکنون پشتیبان‌گیری کن</string>
     <string name="restore_button">بازگردانی از پشتیبان</string>
-    <string name="scope_sms_short">پیامک</string>
+    <string name="scope_sms_short">پیام‌ها</string>
     <string name="scope_calls_short">تماس</string>
     <string name="scope_restricted_short">محدود</string>
     <string name="section_restore">بازگردانی سوابق</string>
@@ -80,7 +80,9 @@
     <string name="permission_title">مجوزهای لازم</string>
     <string name="permission_backup_message">برای پشتیبان‌گیری، برنامهٔ Libre SMS Backup به دسترسی خواندن پیامک‌ها و گزارش تماس‌ها نیاز دارد. این داده‌ها را هرگز به جایی ارسال نمی‌کند.</string>
     <string name="permission_denied">مجوز داده نشد. چیزی خوانده یا تغییر داده نشد.</string>
-    <string name="backup_choose_content">ابتدا پیامک‌ها یا گزارش تماس‌ها را برای پشتیبان‌گیری انتخاب کنید.</string>
+    <string name="backup_choose_content">ابتدا پیام‌ها یا تماس‌ها را انتخاب کنید.</string>
+    <string name="backup_excluded_count">پیوست‌های کنار گذاشته‌شده به انتخاب شما: %1$d</string>
+    <string name="backup_skipped_mms_count">پیام‌های MMS نادیده‌گرفته‌شده: %1$d</string>
     <string name="notice_backup_complete_title">پشتیبان‌گیری کامل شد</string>
     <string name="backup_saved_with_omissions">پشتیبان بدون برخی پیوست‌ها ذخیره شد</string>
     <string name="backup_omission_detail">%1$s پیام‌های چندرسانه‌ای که پیوستشان ذخیره نشده ممکن است بازیابی نشوند.</string>
@@ -176,10 +178,17 @@
     </plurals>
     <string name="hero_tagline">پیامک‌ها و تماس‌های شما، در اختیار شما.</string>
     <string name="scope_title">محتوای پشتیبان</string>
-    <string name="scope_subtitle">پیامک، تماس یا پیام‌های محدودشده را انتخاب کنید</string>
+    <string name="scope_subtitle">پیام‌ها، پیوست‌ها و تماس‌ها را انتخاب کنید</string>
     <string name="scope_none">چیزی انتخاب نشده</string>
     <string name="scope_dialog_title">محتوای پشتیبان</string>
-    <string name="scope_dialog_message">محتوای پشتیبان دستی را انتخاب کنید. پیام‌های محدودشده معمولاً پیام‌های RCS سرتاسری رمزگذاری‌شده در ارائه‌دهنده تلفنی Android هستند. برای خواندن آن‌ها ممکن است Libre SMS Backup باید برنامه پیش‌فرض پیامک باشد. انتخاب پیام‌های محدودشده پشتیبان‌گیری زمان‌بندی‌شده را خاموش می‌کند.</string>
+    <string name="scope_dialog_message">این انتخاب‌ها در پشتیبان‌گیری دستی و زمان‌بندی‌شده اعمال می‌شوند. طبق سیاست نگه‌داری، فقط پشتیبان‌های قدیمی‌تر با همین تنظیمات محتوا حذف می‌شوند.</string>
+    <string name="scope_attachments">پیوست‌ها</string>
+    <string name="scope_images">تصاویر</string>
+    <string name="scope_videos">ویدیوها</string>
+    <string name="scope_audio">صدا</string>
+    <string name="scope_other_files">سایر فایل‌ها</string>
+    <string name="scope_attachment_count">پیوست‌ها: %1$d/4</string>
+    <string name="scope_attachment_hint">پیام‌های MMS که نه متن دارند و نه پیوستی از نوع انتخاب‌شده، نادیده گرفته می‌شوند.</string>
     <string name="status_manual_backup">پشتیبان دستی</string>
     <string name="status_scheduled_backup">پشتیبان زمان‌بندی‌شده</string>
     <string name="status_backup_failed">پشتیبان‌گیری ناموفق بود %1$s</string>
@@ -218,7 +227,7 @@
     <string name="scheduled_error_restricted_messages">پشتیبان‌های زمان‌بندی‌شده بدون دسترسی ویژه Android نمی‌توانند پیام‌های محدودشده را شامل شوند</string>
     <string name="scope_sms_subtitle">شامل پیامک‌ها و همچنین سوابق موجود MMS و RCS است. پیام‌های محدودشده به گزینه جداگانه نیاز دارند.</string>
     <string name="scope_calls_subtitle">شامل سابقه تماس‌های تلفنی شماست.</string>
-    <string name="restricted_messages_subtitle">پیام‌های پنهان را به پشتیبان پیامک اضافه می‌کند؛ معمولاً پیام‌های RCS سرتاسری رمزگذاری‌شده که Android از برنامه‌های غیردیفالت پیامک پنهان می‌کند.</string>
+    <string name="restricted_messages_subtitle">علاوه بر محتوای گزینهٔ «پیام‌ها»، پیام‌های محدودشده را هم شامل می‌شود که معمولاً پیام‌های RCS رمزگذاری‌شده هستند. ممکن است Android از شما بخواهد برنامهٔ پیش‌فرض پیامک را تغییر دهید.</string>
     <string name="restricted_schedule_restored_title">پشتیبان زمان‌بندی‌شده بازگردانی شد</string>
     <string name="restricted_schedule_restored_message">اکنون که پیام‌های محدودشده غیرفعال هستند، تنظیمات قبلی زمان‌بندی شما بازگردانی شد.</string>
     <string name="schedule_encryption_optional_title">برای پشتیبان‌های زمان‌بندی‌شده از رمزگذاری استفاده شود؟</string>

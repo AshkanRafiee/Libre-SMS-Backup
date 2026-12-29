@@ -15,7 +15,7 @@
     <string name="backup_now">Back up now</string>
     <string name="hero_tagline">Your messages and calls, kept in your hands.</string>
     <string name="restore_button">Restore from backup</string>
-    <string name="scope_sms_short">SMS</string>
+    <string name="scope_sms_short">Messages</string>
     <string name="scope_calls_short">Calls</string>
     <string name="scope_restricted_short">Restricted</string>
     <string name="section_restore">BRING YOUR RECORDS BACK</string>
@@ -41,15 +41,24 @@
     <string name="retention_title">Backup retention</string>
     <string name="retention_subtitle">How long backup sets are kept</string>
     <string name="scope_title">Backup content</string>
-    <string name="scope_subtitle">Choose SMS, calls, or restricted messages</string>
+    <string name="scope_subtitle">Choose messages, attachments and calls</string>
+    <string name="scope_attachments">Attachments</string>
+    <string name="scope_images">Images</string>
+    <string name="scope_videos">Videos</string>
+    <string name="scope_audio">Audio</string>
+    <string name="scope_other_files">Other files</string>
+    <string name="scope_attachment_count">Attachments: %1$d/4</string>
+    <string name="scope_attachment_hint">MMS with no text or selected attachments are skipped.</string>
+    <string name="backup_excluded_count">Attachments excluded by choice: %1$d</string>
+    <string name="backup_skipped_mms_count">MMS skipped: %1$d</string>
     <string name="scope_separator"> · </string>
     <string name="scope_sms_subtitle">Includes SMS, plus available MMS and RCS records. Restricted messages need the separate option.</string>
     <string name="scope_calls_subtitle">Includes your phone call history.</string>
     <string name="scope_none">Nothing selected</string>
-    <string name="restricted_messages_subtitle">Adds hidden messages to the SMS backup; usually end-to-end encrypted RCS messages hidden by Android from non-default SMS apps.</string>
+    <string name="restricted_messages_subtitle">Includes Messages and adds restricted messages, usually encrypted RCS. Android may require switching your default SMS app.</string>
     <string name="schedule_scope_message">Choose at least one type of record before scheduling automatic backups.</string>
     <string name="scope_dialog_title">Backup content</string>
-    <string name="scope_dialog_message">Choose what manual backups include. Restricted messages are usually end-to-end encrypted RCS messages stored in Android’s telephony provider. Android may require Libre SMS Backup to be the default SMS app to read them. Selecting Restricted messages turns off scheduled backups.</string>
+    <string name="scope_dialog_message">Manual and scheduled backups use these choices. Retention only removes older backups with matching content settings.</string>
     <string name="restricted_scope_warning">Warning: saving this selection turns off scheduled backups because Android restricts these messages for non-default SMS apps.</string>
     <string name="restricted_schedule_disabled_title">Scheduled backups turned off</string>
     <string name="restricted_schedule_disabled_message">Android restricts encrypted or otherwise restricted messages for non-default SMS apps, so they are not reliable in background backups. Scheduled backups were turned off. Disable Restricted messages in Backup content before scheduling again.</string>
@@ -115,7 +124,7 @@
     <string name="permission_backup_message">Libre SMS Backup needs read access to SMS and call logs to make a backup. It never sends this data anywhere.</string>
     <string name="permission_denied">Permission was not granted. Nothing was read or changed.</string>
     <string name="error_sms_restricted">Android restricts encrypted or otherwise restricted messages for non-default SMS apps. Make this app the default SMS app temporarily to include them.</string>
-    <string name="backup_choose_content">Select SMS messages or call logs to include first.</string>
+    <string name="backup_choose_content">Select messages or calls first.</string>
     <string name="notice_backup_complete_title">Backup complete</string>
     <string name="backup_saved_with_omissions">Backup saved without some attachments</string>
     <string name="backup_summary_with_warning" translatable="false">%1$s\n%2$s</string>

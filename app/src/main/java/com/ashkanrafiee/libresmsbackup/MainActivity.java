@@ -46,6 +46,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import com.ashkanrafiee.libresmsbackup.archive.ArchiveFormat;
+import com.ashkanrafiee.libresmsbackup.archive.AttachmentFilter;
 import com.ashkanrafiee.libresmsbackup.data.RestoreEngine;
 import com.ashkanrafiee.libresmsbackup.retention.RetentionPolicy;
 
@@ -297,6 +298,7 @@ public class MainActivity extends Activity {
         scopeValue = text(scopeLabel(), 13, color(R.color.link));
         body.addView(setting(getString(R.string.scope_title), getString(R.string.scope_subtitle), scopeValue,
                 v -> chooseScope()), viewportCard(12));
+        scopeValue.setMaxLines(Integer.MAX_VALUE);
 
         addSectionHeading(body, R.string.section_restore);
         LinearLayout restoreCard = new LinearLayout(this);
@@ -741,57 +743,85 @@ public class MainActivity extends Activity {
         if (sms) selected.add(getString(R.string.scope_sms_short));
         if (calls) selected.add(getString(R.string.scope_calls_short));
         if (restricted) selected.add(getString(R.string.scope_restricted_short));
+        if (sms) selected.add(getString(R.string.scope_attachment_count,
+                Integer.bitCount(BackupOptions.attachmentMask(this))));
         return TextUtils.join(getString(R.string.scope_separator), selected);
     }
 
+    private CheckBox scopeChoice(LinearLayout content, int label, boolean checked, int indent) {
+        CheckBox choice = new CheckBox(this);
+        choice.setText(label);
+        choice.setTextSize(14);
+        choice.setTextColor(new ColorStateList(new int[][]{{-android.R.attr.state_enabled}, {}},
+                new int[]{color(R.color.muted), color(R.color.text_primary)}));
+        choice.setChecked(checked);
+        choice.setMinHeight(dp(48));
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
+        params.setMarginStart(dp(indent));
+        content.addView(choice, params);
+        return choice;
+    }
+
     private void chooseScope() {
-        String[] labels = {getString(R.string.scope_sms_short), getString(R.string.scope_calls_short),
-                getString(R.string.scope_restricted_short)};
-        boolean[] selected = {BackupOptions.includeSms(this), BackupOptions.includeCalls(this),
-                BackupOptions.includeRestrictedMessages(this)};
+        ScrollView scroll = new ScrollView(this);
         LinearLayout content = new LinearLayout(this);
+        scroll.addView(content);
         content.setOrientation(LinearLayout.VERTICAL);
         content.setPadding(dp(22), 0, dp(22), 0);
-        content.addView(text(getString(R.string.scope_dialog_message), 12, color(R.color.muted)),
-                new LinearLayout.LayoutParams(-1, -2));
-        for (int i = 0; i < labels.length; i++) {
-            CheckBox choice = new CheckBox(this);
-            choice.setText(labels[i]);
-            choice.setTextSize(14);
-            choice.setTextColor(color(R.color.text_primary));
-            choice.setChecked(selected[i]);
-            final int index = i;
-            choice.setOnCheckedChangeListener((button, checked) -> selected[index] = checked);
-            content.addView(choice, new LinearLayout.LayoutParams(-1, dp(52)));
-            String subtitle = i == 0 ? getString(R.string.scope_sms_subtitle)
-                    : i == 1 ? getString(R.string.scope_calls_subtitle)
-                    : getString(R.string.restricted_messages_subtitle);
-            TextView subtitleView = text(subtitle, 11, color(R.color.muted));
-            subtitleView.setPadding(dp(12), 0, dp(12), dp(8));
-            content.addView(subtitleView, new LinearLayout.LayoutParams(-1, -2));
-            if (i == 2) {
-                TextView warning = text(getString(R.string.restricted_scope_warning), 12, color(R.color.amber));
-                warning.setPadding(dp(12), 0, dp(12), dp(8));
-                warning.setVisibility(selected[2] ? View.VISIBLE : View.GONE);
-                choice.setOnCheckedChangeListener((button, checked) -> {
-                    selected[index] = checked;
-                    warning.setVisibility(checked ? View.VISIBLE : View.GONE);
-                });
-                content.addView(warning, new LinearLayout.LayoutParams(-1, -2));
-            }
+        content.addView(text(getString(R.string.scope_dialog_message), 12, color(R.color.muted)));
+        boolean wasRestricted = BackupOptions.includeRestrictedMessages(this);
+        CheckBox messages = scopeChoice(content, R.string.scope_sms_short,
+                BackupOptions.includeSms(this) || wasRestricted, 0);
+        content.addView(text(getString(R.string.scope_sms_subtitle), 12, color(R.color.muted)));
+        CheckBox attachments = scopeChoice(content, R.string.scope_attachments,
+                BackupOptions.includeAttachments(this), 20);
+        int[] bits = {AttachmentFilter.IMAGES, AttachmentFilter.VIDEOS, AttachmentFilter.AUDIO, AttachmentFilter.OTHER};
+        int[] labels = {R.string.scope_images, R.string.scope_videos, R.string.scope_audio, R.string.scope_other_files};
+        CheckBox[] types = new CheckBox[bits.length];
+        int saved = BackupOptions.attachmentTypes(this);
+        for (int i = 0; i < bits.length; i++) {
+            types[i] = scopeChoice(content, labels[i], (saved & bits[i]) != 0, 40);
         }
+        content.addView(text(getString(R.string.scope_attachment_hint), 12, color(R.color.muted)));
+        CheckBox restricted = scopeChoice(content, R.string.scope_restricted_short, wasRestricted, 0);
+        content.addView(text(getString(R.string.restricted_messages_subtitle), 12, color(R.color.muted)));
+        TextView warning = text(getString(R.string.restricted_scope_warning), 12, color(R.color.amber));
+        warning.setVisibility(wasRestricted ? View.VISIBLE : View.GONE);
+        content.addView(warning);
+        CheckBox calls = scopeChoice(content, R.string.scope_calls_short, BackupOptions.includeCalls(this), 0);
+        content.addView(text(getString(R.string.scope_calls_subtitle), 12, color(R.color.muted)));
+
+        Runnable refresh = () -> {
+            attachments.setEnabled(messages.isChecked());
+            for (CheckBox type : types) type.setEnabled(messages.isChecked() && attachments.isChecked());
+        };
+        refresh.run();
+        messages.setOnCheckedChangeListener((button, checked) -> {
+            if (!checked) restricted.setChecked(false);
+            refresh.run();
+        });
+        restricted.setOnCheckedChangeListener((button, checked) -> {
+            if (checked) messages.setChecked(true);
+            warning.setVisibility(checked ? View.VISIBLE : View.GONE);
+        });
+        attachments.setOnCheckedChangeListener((button, checked) -> {
+            if (checked && selectedTypes(types, bits) == 0) {
+                for (CheckBox type : types) type.setChecked(true);
+            }
+            refresh.run();
+        });
+        for (CheckBox type : types) type.setOnCheckedChangeListener((button, checked) -> {
+            if (!checked && selectedTypes(types, bits) == 0) attachments.setChecked(false);
+        });
         new AlertDialog.Builder(this).setTitle(getString(R.string.scope_dialog_title))
-                .setView(content)
+                .setView(scroll)
                 .setNegativeButton(getString(R.string.action_cancel), null)
                 .setPositiveButton(getString(R.string.action_save), (dialog, which) -> {
                     boolean scheduleWasEnabled = ScheduleManager.enabled(this);
-                    boolean restrictedWasSelected = BackupOptions.includeRestrictedMessages(this);
                     boolean hadPausedSchedule = ScheduleManager.restrictedSchedulePaused(this);
-                    if (selected[2]) selected[0] = true;
-                    BackupOptions.setIncludeSms(this, selected[0]);
-                    BackupOptions.setIncludeCalls(this, selected[1]);
-                    BackupOptions.setIncludeRestrictedMessages(this, selected[2]);
-                    if (!selected[2]) {
+                    BackupOptions.saveScope(this, messages.isChecked(), calls.isChecked(), restricted.isChecked(),
+                            attachments.isChecked(), selectedTypes(types, bits));
+                    if (!restricted.isChecked()) {
                         offerRestrictedSmsRoleSwitchBack();
                         restrictedSmsRoleChangedByUs = false;
                         restrictedPreviousSmsPackage = null;
@@ -799,12 +829,12 @@ public class MainActivity extends Activity {
                     }
                     refreshScope();
                     refreshSchedule();
-                    if (selected[2] && scheduleWasEnabled) {
+                    if (restricted.isChecked() && scheduleWasEnabled) {
                         new AlertDialog.Builder(this)
                                 .setTitle(getString(R.string.restricted_schedule_disabled_title))
                                 .setMessage(getString(R.string.restricted_schedule_disabled_message))
                                 .setPositiveButton(getString(R.string.action_continue), null).show();
-                    } else if (!selected[2] && restrictedWasSelected && hadPausedSchedule
+                    } else if (!restricted.isChecked() && wasRestricted && hadPausedSchedule
                             && ScheduleManager.enabled(this)) {
                         new AlertDialog.Builder(this)
                                 .setTitle(getString(R.string.restricted_schedule_restored_title))
@@ -812,6 +842,12 @@ public class MainActivity extends Activity {
                                 .setPositiveButton(getString(R.string.action_continue), null).show();
                     }
                 }).show();
+    }
+
+    private static int selectedTypes(CheckBox[] types, int[] bits) {
+        int mask = 0;
+        for (int i = 0; i < types.length; i++) if (types[i].isChecked()) mask |= bits[i];
+        return mask;
     }
 
     private String[] permissionsForScopes(boolean restore) {

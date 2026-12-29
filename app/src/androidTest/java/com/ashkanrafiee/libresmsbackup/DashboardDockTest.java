@@ -20,9 +20,11 @@ import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.inspector.WindowInspector;
 import android.widget.Button;
 import android.widget.ScrollView;
-import android.widget.Switch;
+import android.widget.CompoundButton;
 
 import androidx.test.platform.app.InstrumentationRegistry;
+
+import com.ashkanrafiee.libresmsbackup.archive.AttachmentFilter;
 
 import java.util.concurrent.FutureTask;
 import java.util.ArrayList;
@@ -138,6 +140,32 @@ public class DashboardDockTest extends TestCase {
         }
     }
 
+    public void testAttachmentChoicesSurviveParentTogglesAndCancel() throws Exception {
+        if (Build.VERSION.SDK_INT < 29) return;
+        int original = BackupOptions.attachmentMask(activity);
+        onMain(() -> {
+            ArrayList<View> matches = new ArrayList<>();
+            activity.getWindow().getDecorView().findViewsWithText(matches,
+                    activity.getString(R.string.scope_title), View.FIND_VIEWS_WITH_TEXT);
+            View row = matches.get(0);
+            while (!row.isClickable()) row = (View) row.getParent();
+            assertTrue(row.performClick());
+        });
+        if (!BackupOptions.includeSms(activity)) clickChoice(R.string.scope_sms_short, false);
+        if (!BackupOptions.includeAttachments(activity)) clickChoice(R.string.scope_attachments, false);
+        int types = BackupOptions.attachmentTypes(activity);
+        boolean videos = types == 0 || (types & AttachmentFilter.VIDEOS) != 0;
+        if (types == AttachmentFilter.VIDEOS) clickChoice(R.string.scope_images, false);
+        clickChoice(R.string.scope_videos, videos);
+        clickChoice(R.string.scope_attachments, true);
+        clickChoice(R.string.scope_attachments, false);
+        clickChoice(R.string.scope_sms_short, true);
+        clickChoice(R.string.scope_restricted_short, false);
+        clickChoice(R.string.scope_videos, !videos);
+        clickChoice(R.string.action_cancel, false);
+        assertEquals(original, BackupOptions.attachmentMask(activity));
+    }
+
     private void assertNotificationCount(int count) throws Exception {
         onMain(() -> {
             ArrayList<View> matches = new ArrayList<>();
@@ -156,7 +184,10 @@ public class DashboardDockTest extends TestCase {
                 ArrayList<View> matches = new ArrayList<>();
                 root.findViewsWithText(matches, activity.getString(label), View.FIND_VIEWS_WITH_TEXT);
                 for (View view : matches) {
-                    if (view instanceof Switch) assertEquals(checked, ((Switch) view).isChecked());
+                    if (view instanceof CompoundButton) {
+                        assertTrue(view.isEnabled());
+                        assertEquals(checked, ((CompoundButton) view).isChecked());
+                    }
                     else if (!(view instanceof Button)) continue;
                     view.performClick();
                     return;

@@ -11,7 +11,7 @@
     <string name="status_last_backup">上次备份于 %1$s</string>
     <string name="backup_now">立即备份</string>
     <string name="restore_button">从备份恢复</string>
-    <string name="scope_sms_short">短信</string>
+    <string name="scope_sms_short">消息</string>
     <string name="scope_calls_short">通话</string>
     <string name="scope_restricted_short">受限</string>
     <string name="section_restore">恢复您的记录</string>
@@ -84,7 +84,9 @@
     <string name="permission_title">需要权限</string>
     <string name="permission_backup_message">Libre SMS Backup 需要读取短信和通话记录的权限才能创建备份。它绝不会将这些数据发送到任何地方。</string>
     <string name="permission_denied">未授予权限。没有读取或更改任何内容。</string>
-    <string name="backup_choose_content">请先选择要备份的短信或通话记录。</string>
+    <string name="backup_choose_content">请先选择消息或通话。</string>
+    <string name="backup_excluded_count">根据您的选择排除的附件数：%1$d</string>
+    <string name="backup_skipped_mms_count">已跳过的 MMS 数量：%1$d</string>
     <string name="notice_backup_complete_title">备份完成</string>
     <string name="backup_saved_with_omissions">备份已保存，但缺少部分附件</string>
     <string name="backup_omission_detail">%1$s 缺少附件的彩信可能无法恢复。</string>
@@ -178,10 +180,17 @@
     </plurals>
     <string name="hero_tagline">您的短信和通话始终掌握在您手中。</string>
     <string name="scope_title">备份内容</string>
-    <string name="scope_subtitle">选择短信、通话或受限消息</string>
+    <string name="scope_subtitle">选择消息、附件和通话</string>
     <string name="scope_none">未选择内容</string>
     <string name="scope_dialog_title">备份内容</string>
-    <string name="scope_dialog_message">选择手动备份的内容。受限消息通常是存储在 Android 电话服务提供商中的端到端加密 RCS 消息。Android 可能要求 Libre SMS Backup 成为默认短信应用才能读取这些消息。选择受限消息会关闭计划备份。</string>
+    <string name="scope_dialog_message">手动备份和计划备份均使用这些选项。保留策略只会删除内容设置相同的旧备份。</string>
+    <string name="scope_attachments">附件</string>
+    <string name="scope_images">图片</string>
+    <string name="scope_videos">视频</string>
+    <string name="scope_audio">音频</string>
+    <string name="scope_other_files">其他文件</string>
+    <string name="scope_attachment_count">附件：%1$d/4</string>
+    <string name="scope_attachment_hint">既没有文字也没有所选类型附件的 MMS 将被跳过。</string>
     <string name="status_manual_backup">手动备份</string>
     <string name="status_scheduled_backup">计划备份</string>
     <string name="status_backup_failed">备份失败 %1$s</string>
@@ -220,7 +229,7 @@
     <string name="scheduled_error_restricted_messages">没有 Android 特殊访问权限时，计划备份不能包含受限消息</string>
     <string name="scope_sms_subtitle">包括短信以及可用的 MMS 和 RCS 记录。受限消息需要单独的选项。</string>
     <string name="scope_calls_subtitle">包括您的通话记录。</string>
-    <string name="restricted_messages_subtitle">将隐藏消息添加到短信备份；通常是 Android 对非默认短信应用隐藏的端到端加密 RCS 消息。</string>
+    <string name="restricted_messages_subtitle">包含“消息”选项的内容，并额外备份受限消息（通常为加密的 RCS 消息）。Android 可能要求您切换默认短信应用。</string>
     <string name="restricted_schedule_restored_title">计划备份已恢复</string>
     <string name="restricted_schedule_restored_message">受限消息已关闭，之前的计划设置已恢复。</string>
     <string name="restricted_default_sms_title">允许访问受限消息</string>

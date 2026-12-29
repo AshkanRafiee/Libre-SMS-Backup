@@ -11,7 +11,14 @@
     <string name="status_last_backup">Letzte Sicherung %1$s</string>
     <string name="backup_now">Jetzt sichern</string>
     <string name="restore_button">Aus Backup wiederherstellen  ›</string>
-    <string name="scope_sms_short">SMS</string>
+    <string name="scope_sms_short">Nachrichten</string>
+    <string name="scope_attachments">Anhänge</string>
+    <string name="scope_images">Bilder</string>
+    <string name="scope_videos">Videos</string>
+    <string name="scope_audio">Audio</string>
+    <string name="scope_other_files">Andere Dateien</string>
+    <string name="scope_attachment_count">Anhänge: %1$d/4</string>
+    <string name="scope_attachment_hint">MMS, die weder Text noch Anhänge der ausgewählten Typen enthalten, werden übersprungen.</string>
     <string name="scope_calls_short">Anrufe</string>
     <string name="scope_restricted_short">Eingeschränkt</string>
     <string name="section_restore">DATEN WIEDERHERSTELLEN</string>
@@ -80,7 +87,9 @@
     <string name="permission_title">Berechtigungen erforderlich</string>
     <string name="permission_backup_message">Libre SMS Backup benötigt Lesezugriff auf SMS und Anruflisten, um ein Backup zu erstellen. Diese Daten werden niemals weitergegeben.</string>
     <string name="permission_denied">Berechtigung nicht erteilt. Nichts wurde gelesen oder geändert.</string>
-    <string name="backup_choose_content">Wählen Sie zuerst SMS-Nachrichten oder Anruflisten aus.</string>
+    <string name="backup_choose_content">Wähle zuerst Nachrichten oder Anrufe aus.</string>
+    <string name="backup_excluded_count">Durch deine Auswahl ausgeschlossene Anhänge: %1$d</string>
+    <string name="backup_skipped_mms_count">Übersprungene MMS: %1$d</string>
     <string name="notice_backup_complete_title">Sicherung abgeschlossen</string>
     <string name="backup_saved_with_omissions">Backup ohne einige Anhänge gespeichert</string>
     <string name="backup_omission_detail">%1$s MMS mit fehlenden Anhängen lassen sich möglicherweise nicht wiederherstellen.</string>
@@ -176,10 +185,10 @@
     </plurals>
     <string name="hero_tagline">Ihre Nachrichten und Anrufe bleiben in Ihrer Hand.</string>
     <string name="scope_title">Backup-Inhalt</string>
-    <string name="scope_subtitle">SMS, Anrufe oder eingeschränkte Nachrichten auswählen</string>
+    <string name="scope_subtitle">Nachrichten, Anhänge und Anrufe auswählen</string>
     <string name="scope_none">Nichts ausgewählt</string>
     <string name="scope_dialog_title">Backup-Inhalt</string>
-    <string name="scope_dialog_message">Wähle den Inhalt manueller Backups. Eingeschränkte Nachrichten sind meist Ende-zu-Ende-verschlüsselte RCS-Nachrichten im Android-Telefonieanbieter. Android kann Libre SMS Backup als Standard-SMS-App verlangen, um sie zu lesen. Ihre Auswahl deaktiviert geplante Backups.</string>
+    <string name="scope_dialog_message">Deine Auswahl gilt für manuelle und geplante Backups. Die Aufbewahrungsregeln löschen nur ältere Backups mit denselben Inhaltseinstellungen.</string>
     <string name="status_manual_backup">Manuelles Backup</string>
     <string name="status_scheduled_backup">Geplantes Backup</string>
     <string name="status_backup_failed">Backup fehlgeschlagen %1$s</string>
@@ -218,7 +227,7 @@
     <string name="scheduled_error_restricted_messages">geplante Backups können ohne speziellen Android-Zugriff keine eingeschränkten Nachrichten enthalten</string>
     <string name="scope_sms_subtitle">Enthält SMS sowie verfügbare MMS- und RCS-Daten. Für eingeschränkte Nachrichten ist die separate Option nötig.</string>
     <string name="scope_calls_subtitle">Enthält deine Anrufliste.</string>
-    <string name="restricted_messages_subtitle">Fügt verborgene Nachrichten zum SMS-Backup hinzu; meist Ende-zu-Ende-verschlüsselte RCS-Nachrichten, die Android Apps ohne Standard-SMS-Rolle verbirgt.</string>
+    <string name="restricted_messages_subtitle">Enthält alles aus „Nachrichten“ sowie eingeschränkte Nachrichten, meist verschlüsselte RCS-Nachrichten. Android verlangt möglicherweise, dass du deine Standard-SMS-App wechselst.</string>
     <string name="restricted_schedule_restored_title">Geplantes Backup wiederhergestellt</string>
     <string name="restricted_schedule_restored_message">Deine vorherigen Zeitplaneinstellungen wurden wiederhergestellt, da eingeschränkte Nachrichten deaktiviert sind.</string>
     <string name="schedule_encryption_optional_title">Verschlüsselung für geplante Backups verwenden?</string>
